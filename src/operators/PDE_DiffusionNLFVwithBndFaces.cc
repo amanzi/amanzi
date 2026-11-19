@@ -1114,9 +1114,11 @@ PDE_DiffusionNLFVwithBndFaces::UpdateFlux(const Teuchos::Ptr<const CompositeVect
       double wg1 = wgt_sideflux[0][f];
       double wg2 = wgt_sideflux[1][f];
 
-      if (cells.size() == 2) flux_data[0][f] = 0.5 * (wg1 - wg2) * dir;
-      else flux_data[0][f] = dir * wg1; 
-      //flux_data[0][f] = 0.5 * (wg1 - wg2) * dir;  
+      if (cells.size() == 2) {
+        flux_data[0][f] = 0.5 * (wg1 - wg2) * dir;
+      } else {
+        flux_data[0][f] = dir * wg1;
+      }
     }
   }
 }

@@ -165,6 +165,10 @@ PDE_DiffusionFactory::Create(const Teuchos::RCP<Operator>& global_op)
       op = Teuchos::rcp(new PDE_DiffusionNLFV(oplist_, global_op));
     } else if (discretization == "nlfv: default" && gravity_) {
       op = Teuchos::rcp(new PDE_DiffusionNLFVwithGravity(oplist_, global_op));
+    } else if (discretization == "nlfv: bnd_faces" && !gravity_) {
+      op = Teuchos::rcp(new PDE_DiffusionNLFVwithBndFaces(oplist_, global_op));
+    } else if (discretization == "nlfv: bnd_faces" && gravity_) {
+      op = Teuchos::rcp(new PDE_DiffusionNLFVwithBndFacesGravity(oplist_, global_op));
     }
   }
 
