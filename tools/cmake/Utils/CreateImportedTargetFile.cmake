@@ -11,6 +11,10 @@ function(Create_Imported_Target_File output)
 
   macro(WRITE_TARGET target type)
     file(APPEND ${output} "\n# Import target \"${target}\"\n")
+    # Guard against a consumer (e.g. E3SM) that has already defined a target
+    # of the same name, typically by calling find_package() on the same TPL
+    # before find_package(Amanzi).  See amanzi#886.
+    file(APPEND ${output} "IF (NOT TARGET ${target})\n")
     file(APPEND ${output} "ADD_LIBRARY(${target} ${type} IMPORTED)\n")
   endmacro(WRITE_TARGET)
 
@@ -29,7 +33,7 @@ function(Create_Imported_Target_File output)
 	set(_write_string "${_write_string}  ${_prop_name} \"${_prop}\"\n")
       endif()
     endforeach()
-    set(_write_string "${_write_string})\n")
+    set(_write_string "${_write_string})\nENDIF()\n")
 
     file(APPEND ${output} "${_write_string}")
 
@@ -42,7 +46,6 @@ function(Create_Imported_Target_File output)
   set(_lib_types UNKNOWN SHARED STATIC)
   foreach( _type ${_lib_types} )
     get_property(_libs GLOBAL PROPERTY IMPORTED_${_type}_LIBRARIES)
-    message(FATAL "ETC: CreateImportedTargetFile with _libs = ${_libs}")
     foreach ( _lib ${_libs} )
       write_target(${_lib} ${_type})
       write_target_properties(${_lib})
