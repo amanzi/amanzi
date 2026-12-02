@@ -63,7 +63,7 @@ VerboseObject::VerboseObject(const std::string& name, Teuchos::ParameterList pli
   bool no_pre =
     plist.sublist("verbose object").get<bool>("hide line prefix", global_hide_line_prefix);
 
-  // Override from ParameterList.
+  // Override verbosity level from ParameterList.
   Teuchos::ParameterList plist_out;
   if (plist.sublist("verbose object").isParameter("verbosity level")) {
     plist_out.sublist("VerboseObject")
@@ -89,8 +89,9 @@ VerboseObject::VerboseObject(const Comm_ptr_type& comm,
 {
   Teuchos::ParameterList& plist = outer_plist.sublist("verbose object");
 
-  // Make sure we have a unique OStream to work with in this VO
-  auto ostream = Teuchos::fancyOStream(Teuchos::rcpFromRef(std::cout));
+  // Each VO gets a unique FancyOStream based on the global default ostream (std::cout or a file)
+  auto ostream =
+    Teuchos::fancyOStream(Teuchos::VerboseObjectBase::getDefaultOStream()->getOStream());
   setOverridingOStream(ostream);
 
   // First options that act on this

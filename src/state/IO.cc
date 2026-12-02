@@ -152,7 +152,7 @@ ReadCheckpointInitialTime(const Comm_ptr_type& comm, std::string filename)
 
   // load the attributes
   double time(0.);
-  checkpoint.open_h5file();
+  checkpoint.open_h5file(true);
   checkpoint.readAttrReal(time, "time");
   checkpoint.close_h5file();
   return time;
@@ -174,7 +174,7 @@ ReadCheckpointPosition(const Comm_ptr_type& comm, std::string filename)
 
   // load the attributes
   int pos = 0;
-  checkpoint.open_h5file();
+  checkpoint.open_h5file(true);
   checkpoint.readAttrInt(pos, "position");
   checkpoint.close_h5file();
   return pos;
@@ -196,7 +196,7 @@ ReadCheckpointObservations(const Comm_ptr_type& comm,
   }
 
   HDF5_MPI checkpoint(comm, filename);
-  checkpoint.open_h5file();
+  checkpoint.open_h5file(true);
 
   // read observations
   int nlabels, ndata(0), ndata_glb(0);
