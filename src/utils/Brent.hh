@@ -38,6 +38,12 @@ template<class F>
 double
 findRootBrent(const F& f, double a, double b, double tol, int* itr, double ftol = -1.0)
 {
+#ifdef __clang__
+  // The interpolation below divides by zero when its guard is false; keep
+  // clang from evaluating it speculatively, which traps when FP exceptions
+  // are enabled.
+#pragma clang fp exceptions(maytrap)
+#endif
   AMANZI_ASSERT(*itr > 0);
   int itr_max(*itr);
   double c, d, s, fa, fb, fc, fs;
