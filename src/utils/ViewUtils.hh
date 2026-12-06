@@ -23,13 +23,13 @@ namespace Amanzi {
 // Get the right view from a dual view
 //
 template <MemSpace_kind M, typename DualView>
-KOKKOS_INLINE_FUNCTION auto& // Kokkos::MeshView of the same type as DV, on M
+KOKKOS_INLINE_FUNCTION auto // Kokkos::MeshView of the same type as DV, on M
 view(DualView& dv)
 {
   if constexpr (M == MemSpace_kind::HOST) {
-    return dv.h_view;
+    return dv.view_host();
   } else {
-    return dv.d_view;
+    return dv.view_device();
   }
 }
 
@@ -107,8 +107,8 @@ asDualView(std::string name, const std::vector<T>& in)
 {
   using DV_type = Kokkos::MeshDualView<typename std::remove_const<T>::type*, MemSpace>;
   DV_type dv(name, in.size());
-  Kokkos::deep_copy(dv.h_view, toNonOwningView(in));
-  Kokkos::deep_copy(dv.d_view, dv.h_view);
+  Kokkos::deep_copy(dv.view_host(), toNonOwningView(in));
+  Kokkos::deep_copy(dv.view_device(), dv.view_host());
   return dv;
 }
 
@@ -121,8 +121,8 @@ Kokkos::MeshDualView<typename std::remove_const<T>::type*, MemSpace>
 asDualView(const Kokkos::MeshView<T*, Args...>& in)
 {
   Kokkos::MeshDualView<typename std::remove_const<T>::type*, MemSpace> dv(in.label(), in.size());
-  Kokkos::deep_copy(dv.h_view, in);
-  Kokkos::deep_copy(dv.d_view, dv.h_view);
+  Kokkos::deep_copy(dv.view_host(), in);
+  Kokkos::deep_copy(dv.view_device(), dv.view_host());
   return dv;
 }
 
@@ -134,8 +134,8 @@ Kokkos::DualView<typename std::remove_const<T>::type*, MemSpace>
 asDualView(const Kokkos::View<T*, Args...>& in)
 {
   Kokkos::DualView<typename std::remove_const<T>::type*, MemSpace> dv(in.label(), in.size());
-  Kokkos::deep_copy(dv.h_view, in);
-  Kokkos::deep_copy(dv.d_view, dv.h_view);
+  Kokkos::deep_copy(dv.view_host(), in);
+  Kokkos::deep_copy(dv.view_device(), dv.view_host());
   return dv;
 }
 
@@ -145,8 +145,8 @@ Kokkos::DualView<typename std::remove_const<T>::type**, MemSpace>
 asDualView(const Kokkos::View<T**, Args...>& in)
 {
   Kokkos::DualView<typename std::remove_const<T>::type**, MemSpace> dv(in.label(), in.extent(0), in.extent(1));
-  Kokkos::deep_copy(dv.h_view, in);
-  Kokkos::deep_copy(dv.d_view, dv.h_view);
+  Kokkos::deep_copy(dv.view_host(), in);
+  Kokkos::deep_copy(dv.view_device(), dv.view_host());
   return dv;
 }
 
@@ -186,8 +186,8 @@ asDualViews(Func& mesh_func, int count, std::tuple<F, PP...>*)
 {
   std::tuple<dual_view_t<PP>...> dvs;
   std::apply([count](auto&... dv) { (dv.resize(count), ...); }, dvs);
-  for (int i = 0; i < count; ++i) std::apply([&](auto&... dv) { mesh_func(i, dv.h_view...); }, dvs);
-  std::apply([](auto&... dv) { (Kokkos::deep_copy(dv.d_view, dv.h_view), ...); }, dvs);
+  for (int i = 0; i < count; ++i) std::apply([&](auto&... dv) { mesh_func(i, dv.view_host()...); }, dvs);
+  std::apply([](auto&... dv) { (Kokkos::deep_copy(dv.view_device(), dv.view_host()), ...); }, dvs);
   return dvs;
 }
 

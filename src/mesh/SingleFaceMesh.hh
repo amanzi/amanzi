@@ -95,11 +95,11 @@ class SingleFaceMesh : public AmanziMesh::Mesh {
 
     const auto& xf = mc->getFaceCentroid(f);
     data_.cell_centroids.resize(1);
-    data_.cell_centroids.h_view[0] = coordsys.Project(xf, true);
+    data_.cell_centroids.view_host()[0] = coordsys.Project(xf, true);
 
     double volume = mc->getFaceArea(f);
     data_.cell_volumes.resize(1);
-    data_.cell_volumes.h_view[0] = volume;
+    data_.cell_volumes.view_host()[0] = volume;
     // cell nodes
     data_.cell_nodes.resize(1, nnodes_owned);
     data_.cell_coordinates.resize(1, nnodes_owned);
@@ -110,7 +110,7 @@ class SingleFaceMesh : public AmanziMesh::Mesh {
       auto xyz = mc->getNodeCoordinate(cfnodes[i]);
       auto res = coordsys.Project(xyz, true);
       data_.cell_coordinates.getRowUnmanaged<MemSpace_kind::HOST>(0)[i] = res;
-      data_.node_coordinates.h_view[i] = res;
+      data_.node_coordinates.view_host()[i] = res;
     }
 
     // cell faces
@@ -128,9 +128,9 @@ class SingleFaceMesh : public AmanziMesh::Mesh {
 
       auto tau = (cn1 - cn0) * fdirs[i];
 
-      data_.face_areas.h_view[i] = norm(tau);
+      data_.face_areas.view_host()[i] = norm(tau);
       normals_v[i].resize(1, AmanziGeometry::Point(tau[1], -tau[0]));
-      data_.face_centroids.h_view[i] = (cn1 + cn0) / 2;
+      data_.face_centroids.view_host()[i] = (cn1 + cn0) / 2;
     }
 
     data_.face_normals = RaggedArray_DualView(normals_v);
@@ -138,14 +138,14 @@ class SingleFaceMesh : public AmanziMesh::Mesh {
     // cell edges
     data_.edge_vectors.resize(nnodes_owned);
     data_.edge_lengths.resize(nnodes_owned);
-    Kokkos::deep_copy(data_.edge_lengths.h_view, data_.face_areas.h_view);
+    Kokkos::deep_copy(data_.edge_lengths.view_host(), data_.face_areas.view_host());
 
     for (int i = 0; i < nnodes_owned; ++i) {
       int n0(i), n1((i + 1) % nnodes_owned);
       auto cn1 = data_.cell_coordinates.getRowUnmanaged<MemSpace_kind::HOST>(0)[n1];
       auto cn0 = data_.cell_coordinates.getRowUnmanaged<MemSpace_kind::HOST>(0)[n0];
 
-      data_.edge_vectors.h_view[i] = (cn1 + cn0);
+      data_.edge_vectors.view_host()[i] = (cn1 + cn0);
     }
 
     // backward connectivity

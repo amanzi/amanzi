@@ -55,8 +55,8 @@ curl_binary=`which curl`
 # CMake
 cmake_binary=`which cmake`
 ctest_binary=`which ctest`
-cmake_version=3.23.0
-cmake_url=https://cmake.org/files/v3.23
+cmake_version=3.27.9
+cmake_url=https://cmake.org/files/v3.27
 cmake_archive_file=cmake-${cmake_version}.tar.gz
 
 # Build configuration
@@ -78,8 +78,7 @@ build_fort_flags=
 build_link_flags=
 
 # Accelerators
-epetra=${TRUE}
-tpetra=${FALSE}
+tpetra=${TRUE}
 cuda=${FALSE}
 openmp=${FALSE}
 
@@ -392,7 +391,6 @@ Value in brackets indicates default setting.
   xsdk                    build TPLs available in xSDK first, then supplement with additional 
                           individual TPL builds ['"${xsdk}"']
 
-  epetra                  build Amanzi using the Epetra stack of TPLs ['"${epetra}"']
   tpetra                  build Amanzi using the Tpetra/Kokkos stack of TPLs ['"${tpetra}"']
                           NOTE: enabling both builds TPLs that are compatible with both Amanzi
                           variants, but will error prior to building Amanzi.
@@ -518,15 +516,13 @@ turns on debugging to find BLAS and LAPACK libraries, builds the TPLs
                  --parallel=8 
                  --enable-geochemistry
 
-Example that builds a set of TPLs that can support main-branch
-development (Epetra), tpetra-branch development (Tpetra) and
-structured builds.  Note that optionally, the --enable-cuda or
+Example that builds a set of TPLs that can support tpetra-branch
+development and structured builds.  Note that optionally, the --enable-cuda or
 --enable-openmp flags could be added (though note that --enable-openmp
 currently requires --disable-structured).
 
   ./bootstrap.sh --tpl-install-prefix=$HOME/TPLs-0.98.0-gcc-9.3.0-openmpi-4.0.3
                  --with-mpi=/usr
-                 --enable-epetra
                  --enable-tpetra
                  --enable-geochemistry
                  --disable-structured
@@ -586,7 +582,6 @@ Amanzi TPLs:
     hypre        = '"${hypre}"'
     superlu      = '"${superlu}"'
     petsc        = '"${petsc}"'
-    epetra       = '"${epetra}"'
     tpetra       = '"${tpetra}"'
     cuda         = '"${cuda}"'
     openmp       = '"${openmp}"'
@@ -893,23 +888,21 @@ List of INPUT parameters
     mesh_moab=${FALSE}
     stk_mesh=${FALSE}
   else
-    if [ "${epetra}" -eq "${FALSE}" ]; then
-      warning_message "Disabling all of 'geochemistry' as it is not yet supported when disabling 'epetra'"
-      geochemistry=${FALSE}
-      alquimia=${FALSE}
-      pflotran=${FALSE}
-      crunchtope=${FALSE}
-      petsc=${FALSE}
+    warning_message "Disabling all of 'geochemistry' as it is not yet supported with 'tpetra'"
+    geochemistry=${FALSE}
+    alquimia=${FALSE}
+    pflotran=${FALSE}
+    crunchtope=${FALSE}
+    petsc=${FALSE}
 
-      if [ "${hypre}" -eq "${FALSE}" ]; then
-          warning_message "Disabling 'superlu' as it is not used when disabling 'epetra' and 'hypre'"
-          superlu=${FALSE}
-      fi
-      
-      if [ "${tpetra}" -eq "${FALSE}" ]; then
-        error_message "One of 'epetra' or 'tpetra' must be enabled"
-        exit_now 30
-      fi
+    if [ "${hypre}" -eq "${FALSE}" ]; then
+        warning_message "Disabling 'superlu' as it is not used when disabling 'hypre'"
+        superlu=${FALSE}
+    fi
+
+    if [ "${tpetra}" -eq "${FALSE}" ]; then
+      error_message "'tpetra' must be enabled"
+      exit_now 30
     fi
   fi
 
@@ -1910,7 +1903,6 @@ if [ -z "${tpl_config_file}" ]; then
       -DENABLE_Silo:BOOL=${silo} \
       -DENABLE_CLM:BOOL=${clm} \
       -DENABLE_SPACK:BOOL=${Spack} \
-      -DENABLE_Epetra:BOOL=${epetra} \
       -DENABLE_Tpetra:BOOL=${tpetra} \
       -DENABLE_CUDA:BOOL=${cuda} \
       -DENABLE_OpenMP:BOOL=${openmp} \
@@ -2039,7 +2031,6 @@ cmd_configure="${cmake_binary} \
     -DENABLE_CRUNCHTOPE:BOOL=${crunchtope} \
     -DENABLE_CLM:BOOL=${clm} \
     -DENABLE_Silo:BOOL=${silo} \
-    -DENABLE_Epetra:BOOL=${epetra} \
     -DENABLE_Tpetra:BOOL=${tpetra} \
     -DENABLE_CUDA:BOOL=${cuda} \
     -DENABLE_OpenMP:BOOL=${openmp} \

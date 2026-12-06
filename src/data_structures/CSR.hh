@@ -109,18 +109,18 @@ class CSR {
 
     Kokkos::parallel_for(
       "", row_map_.view_device().extent(0), KOKKOS_CLASS_LAMBDA(const int i) {
-        printf("%d - ", row_map_.d_view(i));
+        printf("%d - ", row_map_.view_device()(i));
       });
 
     Kokkos::parallel_scan(
       row_map_.view_device().extent(0), KOKKOS_CLASS_LAMBDA(const int i, int& update, bool final) {
-        update += row_map_.d_view(i);
-        if (final) { row_map_.d_view(i) = update; }
+        update += row_map_.view_device()(i);
+        if (final) { row_map_.view_device()(i) = update; }
       });
 
     Kokkos::parallel_for(
       "", row_map_.view_device().extent(0), KOKKOS_CLASS_LAMBDA(const int i) {
-        printf("%d - ", row_map_.d_view(i));
+        printf("%d - ", row_map_.view_device()(i));
       });
     exit(0);
 

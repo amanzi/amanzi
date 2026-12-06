@@ -214,6 +214,7 @@
 #                - patch Silo configure to look up HDF5 by SILO_HDF5_LIBNAME instead
 #                  of a hardcoded hdf5, so Debug builds find the debug-suffixed
 #                  HDF5 libraries HDF5's own CMake produces
+#   0.98.16      - update Trilinos to 17.3.0
 
 include(CMakeParseArguments)
 
@@ -266,7 +267,7 @@ endmacro(amanzi_tpl_version_write)
 #
 set(AMANZI_TPLS_VERSION_MAJOR 0)
 set(AMANZI_TPLS_VERSION_MINOR 98)
-set(AMANZI_TPLS_VERSION_PATCH 15)
+set(AMANZI_TPLS_VERSION_PATCH 16)
 set(AMANZI_TPLS_VERSION ${AMANZI_TPLS_VERSION_MAJOR}.${AMANZI_TPLS_VERSION_MINOR}.${AMANZI_TPLS_VERSION_PATCH})
 # Not sure how to create a meaningful hash key for the collection
 
@@ -516,14 +517,14 @@ set(PETSc_MD5_SUM        fb13054334d3a9c0559d250a9fade0cc)
 #
 # TPL: Trilinos
 #
-set(Trilinos_VERSION_MAJOR 16)
-set(Trilinos_VERSION_MINOR 1)
+set(Trilinos_VERSION_MAJOR 17)
+set(Trilinos_VERSION_MINOR 3)
 set(Trilinos_VERSION_PATCH 0)
 set(Trilinos_VERSION ${Trilinos_VERSION_MAJOR}-${Trilinos_VERSION_MINOR}-${Trilinos_VERSION_PATCH})
 set(Trilinos_URL_STRING     "https://github.com/trilinos/Trilinos/archive")
 set(Trilinos_ARCHIVE_FILE   trilinos-release-${Trilinos_VERSION}.tar.gz)
 set(Trilinos_SAVEAS_FILE    ${Trilinos_ARCHIVE_FILE})
-set(Trilinos_MD5_SUM       d58ba4bcbcde701ee3a3e2e7cc27b6ca)
+set(Trilinos_MD5_SUM       cc7cc0d7570f6487e386c5630c58389c)
 #set(Trilinos_GIT_REPOSITORY "https://github.com/trilinos/Trilinos")
 
 

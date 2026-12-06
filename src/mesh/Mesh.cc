@@ -199,8 +199,8 @@ Mesh::cacheFaceGeometry()
   // Cache the cell global indices for the function getFaceNormal on device
   auto cgi = getEntityGIDs(Entity_kind::CELL, true);
   data_.cell_global_indices.resize(cgi.size());
-  Kokkos::deep_copy(data_.cell_global_indices.h_view, cgi);
-  Kokkos::deep_copy(data_.cell_global_indices.d_view, cgi);
+  Kokkos::deep_copy(data_.cell_global_indices.view_host(), cgi);
+  Kokkos::deep_copy(data_.cell_global_indices.view_device(), cgi);
   data_.cell_global_indices_cached = true;
 }
 
@@ -389,7 +389,7 @@ Mesh::cacheNodeCoordinates()
     view<MemSpace_kind::HOST>(data_.node_coordinates)[i] = framework_mesh_->getNodeCoordinate(i);
   }
 
-  Kokkos::deep_copy(data_.node_coordinates.d_view, data_.node_coordinates.h_view);
+  Kokkos::deep_copy(data_.node_coordinates.view_device(), data_.node_coordinates.view_host());
   data_.node_coordinates_cached = true;
 }
 
@@ -408,21 +408,21 @@ Mesh::cacheParentEntities()
     view<MemSpace_kind::HOST>(data_.parent_cells)[i] =
       framework_mesh_->getEntityParent(Entity_kind::CELL, i);
   }
-  Kokkos::deep_copy(data_.parent_cells.d_view, data_.parent_cells.h_view);
+  Kokkos::deep_copy(data_.parent_cells.view_device(), data_.parent_cells.view_host());
 
   data_.parent_faces.resize(data_.nfaces_all);
   for (Entity_ID i = 0; i != data_.nfaces_all; ++i) {
     view<MemSpace_kind::HOST>(data_.parent_faces)[i] =
       framework_mesh_->getEntityParent(Entity_kind::FACE, i);
   }
-  Kokkos::deep_copy(data_.parent_faces.d_view, data_.parent_faces.h_view);
+  Kokkos::deep_copy(data_.parent_faces.view_device(), data_.parent_faces.view_host());
 
   data_.parent_nodes.resize(data_.nnodes_all);
   for (Entity_ID i = 0; i != data_.nnodes_all; ++i) {
     view<MemSpace_kind::HOST>(data_.parent_nodes)[i] =
       framework_mesh_->getEntityParent(Entity_kind::NODE, i);
   }
-  Kokkos::deep_copy(data_.parent_nodes.d_view, data_.parent_nodes.h_view);
+  Kokkos::deep_copy(data_.parent_nodes.view_device(), data_.parent_nodes.view_host());
 
   data_.parent_entities_cached = true;
 }

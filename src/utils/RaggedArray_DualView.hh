@@ -132,8 +132,8 @@ struct RaggedArray_DualView {
   {
     rows.resize(s1 + 1);
     entries.resize(s1 * s2);
-    rows.h_view[0] = 0;
-    for (int i = 1; i < s1 + 1; ++i) { rows.h_view[i] = rows.h_view[i - 1] + s2; }
+    rows.view_host()[0] = 0;
+    for (int i = 1; i < s1 + 1; ++i) { rows.view_host()[i] = rows.view_host()[i - 1] + s2; }
     update<MemSpace_kind::DEVICE>();
   }
 };
