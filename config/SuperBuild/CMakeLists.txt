@@ -256,10 +256,6 @@ if (ENABLE_CUDA)
   find_package(CUDA REQUIRED)
 endif()
 
-# build with Tpetra or Epetra line.  Note that both enabled is valid
-# here, but not in Amanzi, allowing a common set of TPLs to support
-# two builds of Amanzi.
-option(ENABLE_Epetra "Build TPLs with Epetra line of Trilinos packages" TRUE)
 option(ENABLE_Tpetra "Build TPLs with Tpetra line of Trilinos packages" TRUE)
 
 # Amanzi Test Suite

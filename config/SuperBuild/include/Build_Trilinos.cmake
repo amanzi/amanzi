@@ -31,25 +31,12 @@ amanzi_tpl_version_write(FILENAME ${TPL_VERSIONS_INCLUDE_FILE}
 # List of packages enabled in the Trilinos build
 set(Trilinos_REQUIRED_PACKAGE_LIST Teuchos)
 
-# Epetra - vectors & matrices using MPI
-if (ENABLE_Epetra)
-  list(APPEND Trilinos_REQUIRED_PACKAGE_LIST Epetra)
-endif()
-
 # Tpetra - vectors & matrices using MPI+X
 if (ENABLE_Tpetra)
   list(APPEND Trilinos_REQUIRED_PACKAGE_LIST Kokkos KokkosKernels Tpetra)
 endif()
   
 if (ENABLE_Unstructured)
-  if (ENABLE_Epetra)
-    # NOX     - nonlinear solver
-    # ML      - multilevel preconditioner
-    # Amesos2 - direct solvers using Kokkos
-    # Ifpack  - wrappers to external solvers (Hypre) and also block
-    #           solvers (block ILU, additive Schwarz, etc)
-    list(APPEND Trilinos_REQUIRED_PACKAGE_LIST EpetraExt Basker Amesos Amesos2 Ifpack NOX Belos ML AztecOO )
-  endif()
   if (ENABLE_Tpetra)
     # Amesos2 - direct solvers using Kokkos
     # MueLu   - multilevel preconditioner
@@ -83,8 +70,8 @@ list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DAmesos2_ENABLE_Basker:BOOL=ON")
 # have already built SEACAS
 list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DTrilinos_ENABLE_SEACAS:BOOL=FALSE")
 
-# Using CXX 17 Standard
-list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DCMAKE_CXX_STANDARD:STRING=17")
+# Using CXX 20 Standard
+list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DCMAKE_CXX_STANDARD:STRING=20")
 
 # we use ints for GOs in Tpetra only
 if (ENABLE_Tpetra)
@@ -97,6 +84,7 @@ if (ENABLE_Tpetra)
   list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DAmesos2_ENABLE_KLU2:BOOL=ON")
   list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DAmesos2_ENABLE_ShyLU_NodeBasker:BOOL=ON")
   list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DAmesos2_ENABLE_TIMERS:BOOL=ON")
+  list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DTrilinos_ENABLE_ShyLU_NodeTacho:BOOL=OFF")
 
   if (ENABLE_OpenMP)
     message(STATUS "Kokkos OpenMP enabled")
@@ -145,13 +133,6 @@ else()
   # disable atomics for MPI-only/serial Kokkos builds
   list(APPEND Trilinos_CMAKE_ARCH_ARGS "-DKokkos_ENABLE_ATOMICS_BYPASS:BOOL=ON")
 endif()
-
-# MueLu is not required by Epetra at the moment...
-# if (ENABLE_Epetra)
-#   list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DMueLu_ENABLE_Epetra:BOOL=ON")
-# else()
-#   list(APPEND Trilinos_CMAKE_PACKAGE_ARGS "-DMueLu_ENABLE_Epetra:BOOL=OFF")
-# endif()
 
 
 #  - Trilinos TPL Configuration
@@ -240,9 +221,6 @@ else()
 endif()
 
 if (${Trilinos_BUILD_TYPE} STREQUAL "Debug")
-  if (ENABLE_Epetra) 
-    list(APPEND Trilinos_CMAKE_EXTRA_ARGS "-DEpetra_ENABLE_FATAL_MESSAGES:BOOL=ON")
-  endif()
   if (ENABLE_Tpetra)
     list(APPEND Trilinos_CMAKE_EXTRA_ARGS "-DTpetra_ENABLE_DEBUG:BOOL=ON")
   endif()
@@ -281,8 +259,7 @@ if (ENABLE_CUDA)
   -Xcudafe --diag_suppress=cc_clobber_ignored \
   -Xcudafe --diag_suppress=code_is_unreachable")
   list(APPEND Trilinos_CMAKE_ARCH_ARGS
-    "-DMPI_USE_COMPILER_WRAPPERS:BOOL=ON"
-    "-DKokkos_ENABLE_CUDA_LAMBDA:BOOL=ON")
+    "-DMPI_USE_COMPILER_WRAPPERS:BOOL=ON")
   # Change the default compiler for Trilinos to use nvcc_wrapper
   set(Trilinos_CXX_COMPILER ${NVCC_WRAPPER_PATH})
 endif()
@@ -340,9 +317,8 @@ set(Trilinos_CMAKE_ARGS
 # Trilinos patches
 set(Trilinos_patch_file
     trilinos-duplicate-parameters.patch
-    trilinos-ifpack.patch
-    trilinos-metis-real_t.patch
     trilinos-mmio-guard.patch
+    trilinos-spiluk-buffer.patch
     )
 patch_tpl(Trilinos
           ${Trilinos_prefix_dir}

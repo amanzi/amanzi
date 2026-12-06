@@ -44,7 +44,7 @@ class PreconditionerIfpack2 : public Preconditioner {
 
   virtual void initializeInverse() override
   {
-    string n = "IP2: init-inv" + method_name_; 
+    std::string n = "IP2: init-inv" + method_name_; 
     nvtxRangePush(n.c_str());
     Ifpack2::Factory factory;
     A_ = h_;
@@ -59,7 +59,7 @@ class PreconditionerIfpack2 : public Preconditioner {
   virtual void computeInverse() override
   {
 
-    string n = "IP2: comp-inv" + method_name_; 
+    std::string n = "IP2: comp-inv" + method_name_; 
     nvtxRangePush(n.c_str());
     AMANZI_TIMER("6 Ifpack2: compute");
     pc_->compute();
@@ -71,7 +71,7 @@ class PreconditionerIfpack2 : public Preconditioner {
 
   virtual int applyInverse(const Vector_type& v, Vector_type& hv) const override
   {
-    string n = "IP2: app-inv" + method_name_;
+    std::string n = "IP2: app-inv" + method_name_;
     nvtxRangePush(n.c_str());
     AMANZI_TIMER("6 Ifpack2: apply");
     pc_->apply(v, hv);

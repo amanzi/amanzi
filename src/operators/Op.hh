@@ -22,7 +22,6 @@
 #define AMANZI_OP_HH_
 
 #include <Kokkos_Core.hpp>
-#include <Kokkos_Vector.hpp>
 #include "Teuchos_RCP.hpp"
 
 #include "DenseMatrix.hh"

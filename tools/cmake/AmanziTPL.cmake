@@ -146,7 +146,7 @@ if ( NOT Trilinos_INSTALL_PREFIX )
                   " to define the Trilinos installation location"
 		  "\n-DTrilinos_INSTALL_PREFIX:PATH=<trilinos directory>\n")
 endif()
-set(Trilinos_MINIMUM_VERSION 16.1.0)
+set(Trilinos_MINIMUM_VERSION 17.3.0)
 message(STATUS "Searching for Trilinos at: ${Trilinos_INSTALL_PREFIX}")
 find_package(Trilinos ${Trilinos_MINIMUM_VERSION} REQUIRED
              PATHS ${Trilinos_INSTALL_PREFIX}
@@ -179,26 +179,12 @@ if (Trilinos_FOUND)
   # Teuchos - general purpose toolkit, used throughout the code
   set(Trilinos_REQUIRED_PACKAGE_LIST Teuchos)
 
-  # Epetra - vectors & matrices using MPI
-  if (ENABLE_Epetra)
-    list(APPEND Trilinos_REQUIRED_PACKAGE_LIST Epetra)
-  endif()
-
   # Tpetra - vectors & matrices using MPI+X
   if (ENABLE_Tpetra)
     list(APPEND Trilinos_REQUIRED_PACKAGE_LIST Kokkos KokkosKernels Tpetra)
   endif()
   
   if (ENABLE_Unstructured)
-    if (ENABLE_Epetra)
-      # NOX     - nonlinear solver
-      # ML      - multilevel preconditioner
-      # Amesos2 - direct solvers using Kokkos
-      # Ifpack  - wrappers to external solvers (Hypre) and also block
-      #           solvers (block ILU, additive Schwarz, etc)
-      # NOTE: Basker is intentionally excluded here -- it does not create CMake targets (Trilinos problem?)
-      list(APPEND Trilinos_REQUIRED_PACKAGE_LIST EpetraExt Amesos Amesos2 Ifpack NOX Belos ML AztecOO )
-    endif()
     if (ENABLE_Tpetra)
       # Amesos2 - direct solvers using Kokkos
       # MueLu   - multilevel preconditioner
@@ -361,11 +347,6 @@ if (ENABLE_HYPRE)
   endif()
 
   # also check that we can use Hypre through Ifpack
-  if (ENABLE_Epetra)
-    if (NOT Ifpack_ENABLE_HYPRE)
-      message(FATAL_ERROR "ENABLE_HYPRE requires the Trilinos package Ifpack with enabled HYPRE.")
-    endif()
-  endif()
   if (ENABLE_Tpetra)
     if (NOT Ifpack2_ENABLE_HYPRE)
       message(FATAL_ERROR "ENABLE_HYPRE requires the Trilinos package Ifpack2 with enabled HYPRE.")
