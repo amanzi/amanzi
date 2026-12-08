@@ -111,16 +111,72 @@ void RemapCochains::LowOrder<1>(const CompositeVector& in, CompositeVector& out)
 * Low-order (donor) remap of 2-cochains
 ***************************************************************** */
 template<>
-void RemapCochains::LowOrder<2>(const CompositeVector& in, CompositeVector& out) 
+void RemapCochains::LowOrder<2>(const CompositeVector& in, CompositeVector& out)
 {
   int nfaces_owned = mesh0_->getNumEntities(AmanziMesh::FACE, AmanziMesh::Parallel_kind::OWNED);
-  int nedges_wghost = mesh0_->getNumEntities(AmanziMesh::EDGE, AmanziMesh::Parallel_kind::ALL);
 
   const auto& in_f = *in.ViewComponent("face", true);
   auto& out_f = *out.ViewComponent("face");
 
   // compute cell-centered vector field
   const auto& vc = getCellFieldFromFaces(mesh0_, in);
+
+  // 2D: faces are segments and their boundaries are nodes. The region swept by a
+  // node is the segment [x0, x1]; the flux through it is u * rot(x1 - x0).
+  if (d_ == 2) {
+    int nnodes_wghost = mesh0_->getNumEntities(AmanziMesh::NODE, AmanziMesh::Parallel_kind::ALL);
+    const auto& vc_c = *vc->ViewComponent("cell", true);
+
+    // swept vectors and donor cells (upwind cells w.r.t. node motion)
+    double eps = 1e-8;
+    AmanziGeometry::Point xprobe(d_), val(d_);
+
+    std::vector<AmanziGeometry::Point> swept(nnodes_wghost, AmanziGeometry::Point(d_));
+    std::vector<int> donor_cell(nnodes_wghost); // FIXME in parallel
+
+    for (int v = 0; v < nnodes_wghost; ++v) {
+      const AmanziGeometry::Point& p0 = mesh0_->getNodeCoordinate(v);
+      const AmanziGeometry::Point& p1 = mesh1_->getNodeCoordinate(v);
+
+      swept[v] = AmanziGeometry::Point(p1[1] - p0[1], p0[0] - p1[0]);
+      xprobe = p0 + eps * (p1 - p0);
+
+      const auto& cells = mesh0_->getNodeCells(v);
+      int ncells = cells.size();
+
+      donor_cell[v] = cells[0];
+      for (int n = 0; n < ncells; ++n) {
+        if (mesh0_->isPointInCell(xprobe, cells[n])) {
+          donor_cell[v] = cells[n];
+          break;
+        }
+      }
+    }
+
+    // 2-cochains on mesh1: out = in + s_f * (S_b - S_a), where a and b are
+    // the first and second nodes of the face and S_v = u * swept_v
+    for (int f = 0; f < nfaces_owned; ++f) {
+      const auto& nodes = mesh0_->getFaceNodes(f);
+      const AmanziGeometry::Point& xa = mesh0_->getNodeCoordinate(nodes[0]);
+      const AmanziGeometry::Point& xb = mesh0_->getNodeCoordinate(nodes[1]);
+
+      // sign of the face normal w.r.t. the rotated tangent
+      AmanziGeometry::Point rot(xb[1] - xa[1], xa[0] - xb[0]);
+      double sign = (rot * mesh0_->getFaceNormal(f) > 0.0) ? 1.0 : -1.0;
+
+      double sum = 0.0;
+      for (int n = 0; n < 2; ++n) {
+        int v = nodes[n];
+        int c = donor_cell[v];
+        for (int i = 0; i < d_; ++i) val[i] = vc_c[i][c];
+        sum += (n == 0 ? -1.0 : 1.0) * (val * swept[v]);
+      }
+      out_f[0][f] = in_f[0][f] + sign * sum;
+    }
+    return;
+  }
+
+  int nedges_wghost = mesh0_->getNumEntities(AmanziMesh::EDGE, AmanziMesh::Parallel_kind::ALL);
   const auto& vc_c = *vc->ViewComponent("cell", true);
 
   // compute swept areas and donor cells 
