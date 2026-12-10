@@ -84,7 +84,7 @@ TransportExplicit_PK::AdvanceSecondOrderUpwindRK2(double dt_cycle)
   Epetra_Vector f_component(cmap_wghost);
 
   // distribute old vector of concentrations
-  S_->Get<CompositeVector>(tcc_key_).ScatterMasterToGhosted("cell");
+  S_->Get<CompositeVector>(tcc_primary_key_).ScatterMasterToGhosted("cell");
   Epetra_MultiVector& tcc_prev = *tcc->ViewComponent("cell", true);
   Epetra_MultiVector& tcc_next = *tcc_tmp->ViewComponent("cell", true);
 
@@ -146,7 +146,7 @@ TransportExplicit_PK::AdvanceSecondOrderUpwindRKn(double dt_cycle)
 {
   dt_ = dt_cycle; // overwrite the maximum stable transport step
 
-  S_->Get<CompositeVector>(tcc_key_).ScatterMasterToGhosted("cell");
+  S_->Get<CompositeVector>(tcc_primary_key_).ScatterMasterToGhosted("cell");
 
   CompositeVectorSpace cvs;
   cvs.SetMesh(mesh_)->SetGhosted(true)->SetComponent("cell", AmanziMesh::Entity_kind::CELL, 1);
@@ -189,7 +189,7 @@ TransportExplicit_PK::AdvanceStep(double t_old, double t_new, bool reinit)
   double dt_MPC = t_new - t_old;
 
   // We use original tcc and make a copy of it later if needed.
-  tcc = S_->GetPtrW<CV_t>(tcc_key_, Tags::DEFAULT, passwd_);
+  tcc = S_->GetPtrW<CV_t>(tcc_primary_key_, Tags::DEFAULT, passwd_);
   Epetra_MultiVector& tcc_prev = *tcc->ViewComponent("cell");
 
   auto wc = S_->GetW<CV_t>(wc_key_, Tags::DEFAULT, wc_key_).ViewComponent("cell");
