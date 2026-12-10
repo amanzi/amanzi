@@ -27,6 +27,7 @@
 #include "BCs.hh"
 #include "errors.hh"
 #include "Mesh.hh"
+#include "MeshAlgorithms.hh"
 #include "PDE_Accumulation.hh"
 #include "PDE_AdvectionUpwindFactory.hh"
 #include "PDE_Diffusion.hh"
@@ -364,6 +365,23 @@ TransportImplicit_PK::UpdateBoundaryData(double t_old, double t_new, int compone
   for (int i = 0; i < bcs_.size(); i++) {
     bcs_[i]->Compute(t_old, t_new);
     bcs_[i]->ComputeSubmodel(mesh_, tcc);
+    
+    // For variable density mode, convert BC from [mol/m^3] to [mol/mol]
+    if (!use_constant_molar_density_) {
+      const auto& molar_density = *S_->Get<CompositeVector>(molar_density_liquid_key_).ViewComponent("cell");
+      
+      for (auto& it : *bcs_[i]) {
+        int f = it.first;
+        // Get the adjacent cell for this boundary face
+        int c = AmanziMesh::getFaceOnBoundaryInternalCell(*mesh_, f);
+        double n_l = molar_density[0][c];
+        
+        // Convert: C_frac [mol/mol] = C_conc [mol/m^3] / n_l [mol/m^3]
+        for (auto& val : it.second) {
+          val /= n_l;
+        }
+      }
+    }
   }
 
   auto& values = op_bc_->bc_value();

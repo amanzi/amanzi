@@ -53,7 +53,7 @@
       </ParameterList>
 
       <ParameterList name="boundary conditions">
-        <ParameterList name="mole fraction">
+        <ParameterList name="concentration">
           <ParameterList name="Component 0">
             <ParameterList name="BC for left side">
               <Parameter name="regions" type="Array(string)" value="{Left side}"/>
