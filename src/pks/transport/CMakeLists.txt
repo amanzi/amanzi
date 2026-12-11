@@ -175,6 +175,10 @@ if (BUILD_TESTS AND ENABLE_AmanziPhysicsModule)
                     SOURCE test/Main.cc test/transport_2D_var_den.cc
                     LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
 
+    add_amanzi_test(transport_2D_var_den_diffusion transport_2D_var_den_diffusion
+                    KIND unit
+                    SOURCE test/Main.cc test/transport_2D_var_den_diffusion.cc 
+                    LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
 
     add_amanzi_test(transport_2D_source transport_2D_source
                     KIND unit
