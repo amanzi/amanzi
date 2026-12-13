@@ -169,6 +169,7 @@ InputConverterU::TranslateCycleDriver_()
 
   GetUniqueElementByTagsString_("execution_controls", flag);
   GetUniqueElementByTagsString_("fracture_network", coupled_flow_);
+  if (fracture_only_) coupled_flow_ = false;
 
   // parse process_kernels
   int tp_id(0);
@@ -311,6 +312,12 @@ InputConverterU::TranslateCycleDriver_()
         mpcs[pkname].mpc_type = (model == "default") ? "subcycled default" : "subcycled";
         mpcs[pkname].matrix_fracture = coupled_flow_;
       }
+    }
+
+    // single-domain PKs live in the fracture network when matrix is absent
+    if (fracture_only_) {
+      for (const auto& name : { "flow", "energy", "transport", "chemistry", "multiphase" })
+        if (pk_model_.find(name) != pk_model_.end()) pk_domain_[name] = "fracture";
     }
 
     // create new time period (TP) in the cycle driver (CD)
@@ -650,8 +657,9 @@ InputConverterU::TranslatePKs_(Teuchos::ParameterList& glist)
       Teuchos::Array<std::string> pk_names;
 
       std::string pkname(basename);
+      std::string domain_default = fracture_only_ ? "fracture" : "domain";
       std::string domain =
-        (pk_domain_.find(pkname) == pk_domain_.end()) ? "domain" : (pk_domain_[pkname]);
+        (pk_domain_.find(pkname) == pk_domain_.end()) ? domain_default : (pk_domain_[pkname]);
       auto pos = pkname.find(" matrix");
       if (pos != std::string::npos) {
         domain = "matrix";
@@ -886,6 +894,9 @@ InputConverterU::FinalizeMPC_PKs_(Teuchos::ParameterList& glist)
     if (basename == "mechanics") {
       if (fracture_network_) CreateSubmesh_(mesh_list, true);
     }
+
+    // fracture network without matrix: only the fracture submesh is used by PKs
+    if (fracture_only_ && fracture_network_ && basename != "mechanics") CreateSubmesh_(mesh_list, true);
 
     // adjust other MPCs
     std::string pktype;

@@ -66,6 +66,12 @@ InputConverterU::TranslateState_()
       eos_model_.clear();
     } else if (eos_model_ == "tabular") {
       eos_lookup_table_ = GetAttributeValueS_(node, "filename");
+    } else if (eos_model_ == "IAPWS95") {
+      eos_model_ = "iapws95";
+      eos_iapws95_ = true;
+      eos_spline_ = false;
+      if (HasAttribute_(static_cast<xercesc::DOMElement*>(node), "spline"))
+        eos_spline_ = (GetAttributeValueS_(node, "spline", "true, false") == "true");
     } else if (eos_model_ == "ideal gas") {
       ref_mu_ = GetAttributeValueD_(node, "ref_viscosity", TYPE_NUMERICAL, 0.0, DVAL_MAX, "Pa*s");
       ref_temp_ = GetAttributeValueD_(node, "ref_temperature", TYPE_NUMERICAL, 0.0, DVAL_MAX, "K");
@@ -120,12 +126,19 @@ InputConverterU::TranslateState_()
   int mat(0);
 
   // primary continuum
-  TranslateCommonContinuumFields_("domain", out_ic, out_ev);
+  int nchildren(0);
+  DOMNodeList *node_list, *children;
 
-  DOMNodeList* node_list = doc_->getElementsByTagName(mm.transcode("materials"));
-  DOMNodeList* children = node_list->item(0)->getChildNodes();
+  node = GetUniqueElementByTagsString_(doc_->getDocumentElement(), "materials", flag);
+  if (flag) {
+    TranslateCommonContinuumFields_("domain", out_ic, out_ev);
 
-  for (int i = 0; i < children->getLength(); i++) {
+    node_list = doc_->getElementsByTagName(mm.transcode("materials"));
+    children = node_list->item(0)->getChildNodes();
+    nchildren = children->getLength();
+  }
+
+  for (int i = 0; i < nchildren; i++) {
     DOMNode* inode = children->item(i);
     if (DOMNode::ELEMENT_NODE == inode->getNodeType()) {
       std::string mat_name = GetAttributeValueS_(inode, "name");
@@ -271,7 +284,9 @@ InputConverterU::TranslateState_()
   }
 
   // optional eos fields
-  if (eos_model_ != "") {
+  if (eos_iapws95_) {
+    if (!fracture_only_) AddIAPWS95Evaluators_(out_ev, "domain");
+  } else if (eos_model_ != "") {
     if (phases_[LIQUID].active) {
       AddSecondaryFieldEvaluator_(out_ev,
                                   Keys::getKey("domain", "molar_density_liquid"),
@@ -480,7 +495,9 @@ InputConverterU::TranslateState_()
     }
 
     // -- eos
-    if (eos_model_ != "") {
+    if (eos_iapws95_) {
+      AddIAPWS95Evaluators_(out_ev, "fracture");
+    } else if (eos_model_ != "") {
       AddSecondaryFieldEvaluator_(out_ev,
                                   Keys::getKey("fracture", "molar_density_liquid"),
                                   "molar density key",
@@ -498,8 +515,8 @@ InputConverterU::TranslateState_()
   // initialization of fields via the initial_conditions list.
   // We have to move most fields to evaluaton list
   // ---------------------------------------------------------
-  int nchildren(0);
-  node = GetUniqueElementByTagsString_("initial_conditions", flag);
+  nchildren = 0;
+  node = GetUniqueElementByTagsString_(doc_->getDocumentElement(), "initial_conditions", flag);
   if (flag) {
     children = node->getChildNodes();
     nchildren = children->getLength();
@@ -1140,7 +1157,7 @@ InputConverterU::TranslateCommonContinuumFields_(const std::string& domain,
 
       // internal energy for liquid
       node = GetUniqueElementByTagsString_(inode, "thermal_properties, liquid_heat_capacity", flag);
-      if (flag) {
+      if (flag && !eos_iapws95_) {
         double cv =
           GetAttributeValueD_(node, "cv", TYPE_NUMERICAL, DVAL_MIN, DVAL_MAX, "kg*m^2/s^2/mol/K");
         std::string model = GetAttributeValueS_(node, "model", "linear");
@@ -1334,6 +1351,12 @@ InputConverterU::TranslateMaterialsPartition_()
   bool flag;
   std::vector<std::string> regions;
 
+  // without matrix materials, the matrix partition is the whole domain
+  if (fracture_only_) {
+    tmp_list.set<Teuchos::Array<std::string>>("region list", std::vector<std::string>({ "All" }));
+    return out_list;
+  }
+
   DOMNodeList* node_list = doc_->getElementsByTagName(mm.transcode("materials"));
   DOMNodeList* children = node_list->item(0)->getChildNodes();
 
@@ -1513,6 +1536,34 @@ InputConverterU::AddSecondaryFieldEvaluator_(Teuchos::ParameterList& out_ev,
     out_ev.sublist(field)
       .set<std::string>("eos basis", "molar")
       .set<std::string>("mass density key", Keys::getKey(prefix, "mass_density_gas"));
+  }
+}
+
+
+/* ******************************************************************
+* Thermodynamic evaluators based on IAPWS95 for a given domain. They
+* replace the generic EOS, viscosity and liquid internal energy fields.
+****************************************************************** */
+void
+InputConverterU::AddIAPWS95Evaluators_(Teuchos::ParameterList& out_ev, const std::string& domain)
+{
+  std::vector<std::pair<std::string, std::string>> fields = {
+    { "thermodynamic_state", "iapws95 state" },
+    { "mass_density_liquid", "iapws95 density" },
+    { "molar_density_liquid", "iapws95 density" },
+    { "temperature", "iapws95 temperature" },
+    { "isothermal_compressibility", "iapws95 isothermal compressibility" },
+    { "internal_energy_liquid", "iapws95 internal energy" },
+    { "viscosity_liquid", "iapws95 viscosity" }
+  };
+
+  for (const auto& field : fields) {
+    auto& ev = out_ev.sublist(Keys::getKey(domain, field.first));
+    ev.set<std::string>("evaluator type", field.second);
+    ev.set<std::string>("domain name", domain);
+
+    if (eos_spline_ && (field.first == "thermodynamic_state" || field.first == "viscosity_liquid"))
+      ev.set<bool>("use iapws95 spline rho/T", true);
   }
 }
 

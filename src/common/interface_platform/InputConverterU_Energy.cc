@@ -114,8 +114,9 @@ InputConverterU::TranslateEnergy_(const std::string& domain, const std::string& 
     node =
       GetUniqueElementByTagsString_(materials[i], "thermal_properties, liquid_conductivity", flag);
     if (flag) {
-      model_l = GetAttributeValueS_(node, "model", "constant, liquid water, ideal gas");
-      cv_l = GetAttributeValueD_(node, "value", TYPE_NUMERICAL, 0.0, DVAL_MAX, "W/m/K");
+      model_l = GetAttributeValueS_(node, "model", "constant, liquid water, ideal gas, iapws95");
+      if (model_l != "iapws95")
+        cv_l = GetAttributeValueD_(node, "value", TYPE_NUMERICAL, 0.0, DVAL_MAX, "W/m/K");
     }
 
     node =
@@ -145,11 +146,17 @@ InputConverterU::TranslateEnergy_(const std::string& domain, const std::string& 
         .set<std::string>("eos type", model_s)
         .set<double>("reference conductivity", cv_s)
         .set<double>("reference temperature", 273.15);
-      tmp.sublist("liquid phase")
-        .set<std::string>("eos type", model_l)
-        .set<double>("reference conductivity", cv_l)
-        .set<double>("reference temperature", 273.15)
-        .set<double>("Sutherland constant", ref_sutherland_);
+      if (model_l == "iapws95") {
+        auto& liquid = tmp.sublist("liquid phase");
+        liquid.set<std::string>("eos type", model_l);
+        if (eos_spline_) liquid.set<bool>("use iapws95 spline rho/T", true);
+      } else {
+        tmp.sublist("liquid phase")
+          .set<std::string>("eos type", model_l)
+          .set<double>("reference conductivity", cv_l)
+          .set<double>("reference temperature", 273.15)
+          .set<double>("Sutherland constant", ref_sutherland_);
+      }
     }
   }
 

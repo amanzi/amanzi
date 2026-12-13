@@ -161,7 +161,8 @@ InputConverterU::Translate(int rank, int num_proc)
     auto& out_ev = out_list.sublist("state").sublist("evaluators");
     auto& out_ic = out_list.sublist("state").sublist("initial conditions");
 
-    if (!out_ev.isSublist("temperature")) {
+    // temperature is a secondary field for IAPWS95
+    if (!eos_iapws95_ && !out_ev.isSublist("temperature")) {
       AddIndependentFieldEvaluator_(out_ev, "temperature", "All", "*", 298.15);
       if (out_ic.isSublist("temperature"))
         out_ev.sublist("temperature").sublist("function") =
@@ -203,15 +204,24 @@ InputConverterU::Translate(int rank, int num_proc)
       out_list.sublist("visualization data fracture") = aux;
 
       std::string name = aux.get<std::string>("file name base");
-      aux.set<std::string>("file name base", name + "_matrix");
-      out_list.sublist("visualization data fracture")
-        .set<std::string>("file name base", name + "_fracture");
+      if (fracture_only_) {
+        // no matrix output, file names are not modified
+        out_list.remove("visualization data");
+      } else {
+        aux.set<std::string>("file name base", name + "_matrix");
+        out_list.sublist("visualization data fracture")
+          .set<std::string>("file name base", name + "_fracture");
+      }
     }
 
     if (io_mesh_info_) {
       out_list.sublist("mesh info fracture") = out_list.sublist("mesh info");
       std::string filename = out_list.sublist("mesh info").get<std::string>("filename");
-      out_list.sublist("mesh info fracture").set<std::string>("filename", filename + "_fracture");
+      if (!fracture_only_) {
+        out_list.sublist("mesh info fracture").set<std::string>("filename", filename + "_fracture");
+      } else {
+        out_list.remove("mesh info");
+      }
     }
   }
 
@@ -440,6 +450,10 @@ InputConverterU::ParseFractureNetwork_()
 
   node = GetUniqueElementByTagsString_("fracture_network, materials", fracture_network_);
   if (fracture_network_) {
+    // fracture network without matrix materials
+    GetUniqueElementByTagsString_("materials", flag);
+    fracture_only_ = !flag;
+
     children = node->getChildNodes();
 
     for (int i = 0; i < children->getLength(); i++) {

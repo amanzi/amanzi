@@ -95,10 +95,13 @@ class InputConverterU : public InputConverter {
     : InputConverter(input_filename),
       multiphase_(false),
       isothermal_(true),
+      eos_iapws95_(false),
+      eos_spline_(false),
       gravity_on_(true),
       const_gravity_(GRAVITY_MAGNITUDE),
       const_atm_pressure_(ATMOSPHERIC_PRESSURE),
       fracture_network_(false),
+      fracture_only_(false),
       flow_single_phase_(false),
       use_porosity_model_(false),
       beta_(0.0),
@@ -120,10 +123,13 @@ class InputConverterU : public InputConverter {
     : InputConverter(input_filename, input_doc),
       multiphase_(false),
       isothermal_(true),
+      eos_iapws95_(false),
+      eos_spline_(false),
       gravity_on_(true),
       const_gravity_(GRAVITY_MAGNITUDE),
       const_atm_pressure_(ATMOSPHERIC_PRESSURE),
       fracture_network_(false),
+      fracture_only_(false),
       flow_single_phase_(false),
       use_porosity_model_(false),
       beta_(0.0),
@@ -263,6 +269,8 @@ class InputConverterU : public InputConverter {
                                    const std::string& eos_table_name,
                                    const std::vector<KeyPair>& deps = {});
 
+  void AddIAPWS95Evaluators_(Teuchos::ParameterList& out_ev, const std::string& domain);
+
   void AddConstantFieldInitialization_(Teuchos::ParameterList& out_ev,
                                        const std::string& field,
                                        const std::string& region,
@@ -390,6 +398,7 @@ class InputConverterU : public InputConverter {
   std::map<std::string, double> dt_cut_, dt_inc_;
 
   std::string eos_lookup_table_, eos_model_;
+  bool eos_iapws95_, eos_spline_; // IAPWS95 evaluators and their spline option
 
   // global physical constants prefixed with "const"
   bool gravity_on_;
@@ -398,6 +407,7 @@ class InputConverterU : public InputConverter {
 
   // global physics
   bool fracture_network_;
+  bool fracture_only_; // fracture network without matrix
 
   // global flow constants
   std::string flow_model_; // global value
