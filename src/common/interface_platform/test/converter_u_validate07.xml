@@ -876,13 +876,15 @@
         <Parameter name="time integration method" type="string" value="none"/>
       </ParameterList>
       <ParameterList name="source terms">
-        <ParameterList name="Extraction Well">
-          <Parameter name="regions" type="Array(string)" value="{Well}"/>
-          <Parameter name="spatial distribution method" type="string" value="volume"/>
-          <Parameter name="use volume fractions" type="bool" value="false"/>
-          <ParameterList name="well">
-            <ParameterList name="function-constant">
-              <Parameter name="value" type="double" value="1.20e+03"/>
+        <ParameterList name="others">
+          <ParameterList name="Extraction Well">
+            <Parameter name="regions" type="Array(string)" value="{Well}"/>
+            <Parameter name="spatial distribution method" type="string" value="volume"/>
+            <Parameter name="use volume fractions" type="bool" value="false"/>
+            <ParameterList name="source">
+              <ParameterList name="function-constant">
+                <Parameter name="value" type="double" value="1.20e+03"/>
+              </ParameterList>
             </ParameterList>
           </ParameterList>
         </ParameterList>
@@ -1302,6 +1304,14 @@
     </ParameterList>
   </ParameterList>
   <ParameterList name="preconditioners">
+    <ParameterList name="ILU">
+      <Parameter name="preconditioning method" type="string" value="ILU"/>
+      <ParameterList name="ILU parameters">
+        <Parameter name="ilu(k) fill level" type="int" value="2"/>
+        <Parameter name="rescale rows" type="bool" value="true"/>
+        <Parameter name="verbosity" type="int" value="0"/>
+      </ParameterList>
+    </ParameterList>
     <ParameterList name="Trilinos ML">
       <Parameter name="preconditioning method" type="string" value="ml"/>
       <ParameterList name="ml parameters">

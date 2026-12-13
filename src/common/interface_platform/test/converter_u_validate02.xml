@@ -603,6 +603,10 @@
       <Parameter name="MPC type" type="bool" value="true"/>
 
       <ParameterList name="time integrator">
+
+        <Parameter name="include coupling terms" type="bool" value="true"/>
+
+        <Parameter name="use CPTR preconditioner" type="bool" value="true"/>
         <Parameter name="error control options" type="Array(string)" value="{residual}"/>
         <Parameter name="linear solver" type="string" value="AztecOO"/>
         <Parameter name="preconditioner" type="string" value="Hypre AMG"/>
@@ -1046,6 +1050,14 @@
     </ParameterList>
   </ParameterList>
   <ParameterList name="preconditioners">
+    <ParameterList name="ILU">
+      <Parameter name="preconditioning method" type="string" value="ILU"/>
+      <ParameterList name="ILU parameters">
+        <Parameter name="ilu(k) fill level" type="int" value="2"/>
+        <Parameter name="rescale rows" type="bool" value="true"/>
+        <Parameter name="verbosity" type="int" value="0"/>
+      </ParameterList>
+    </ParameterList>
     <ParameterList name="Trilinos ML">
       <Parameter name="preconditioning method" type="string" value="ml"/>
       <ParameterList name="ml parameters">

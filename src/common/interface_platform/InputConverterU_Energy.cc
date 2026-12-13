@@ -111,12 +111,16 @@ InputConverterU::TranslateEnergy_(const std::string& domain, const std::string& 
 
   for (int i = 0; i < materials.size(); ++i) {
     std::string model_l, model_s;
-    node =
-      GetUniqueElementByTagsString_(materials[i], "thermal_properties, liquid_conductivity", flag);
-    if (flag) {
-      model_l = GetAttributeValueS_(node, "model", "constant, liquid water, ideal gas, iapws95");
-      if (model_l != "iapws95")
+    // thermal conductivity of liquid follows the EOS model for IAPWS95
+    if (eos_iapws95_) {
+      model_l = "iapws95";
+    } else {
+      node =
+        GetUniqueElementByTagsString_(materials[i], "thermal_properties, liquid_conductivity", flag);
+      if (flag) {
+        model_l = GetAttributeValueS_(node, "model", "constant, liquid water, ideal gas");
         cv_l = GetAttributeValueD_(node, "value", TYPE_NUMERICAL, 0.0, DVAL_MAX, "W/m/K");
+      }
     }
 
     node =

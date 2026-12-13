@@ -1002,6 +1002,28 @@ InputConverterU::TranslateSources_(const std::string& domain,
     }
     if (!flag) continue;
 
+    // linear relaxation Q = a (T0 - T) is passed as two cell-centered constants
+    if (pkname == "energy") {
+      bool flag_lr;
+      DOMNode* lr = GetUniqueElementByTagsString_(phase, "linear_relaxation", flag_lr);
+      if (flag_lr) {
+        double a =
+          GetAttributeValueD_(lr, "coefficient", TYPE_NUMERICAL, 0.0, DVAL_MAX, "W/m^3/K");
+        double T0 =
+          GetAttributeValueD_(lr, "reference_temperature", TYPE_NUMERICAL, 0.0, DVAL_MAX, "K");
+
+        auto& src = out_list.sublist("linear relaxation").sublist(srcname);
+        src.set<Teuchos::Array<std::string>>("regions", regions);
+        src.set<std::string>("spatial distribution method", "none");
+
+        auto& fn = src.sublist("source");
+        fn.set<int>("number of dofs", 2);
+        fn.sublist("dof 1 function").sublist("function-constant").set<double>("value", a);
+        fn.sublist("dof 2 function").sublist("function-constant").set<double>("value", T0);
+        continue;
+      }
+    }
+
     // process a group of similar elements defined by the first element
     std::string srctype, weight, unit;
     std::vector<DOMNode*> same_list = GetSameChildNodes_(phase, srctype, flag, true);
@@ -1077,13 +1099,16 @@ InputConverterU::TranslateSources_(const std::string& domain,
       }
 
       // save in the XML files
-      Teuchos::ParameterList& src =
-        (pkname == "flow") ? out_list.sublist("wells").sublist(srcname) : out_list.sublist(srcname);
+      // flow PK reads sublist "wells" with function "well", energy PK reads
+      // sublist "others" with function "source"
+      Teuchos::ParameterList& src = (pkname == "flow") ? out_list.sublist("wells").sublist(srcname) :
+                                                         out_list.sublist("others").sublist(srcname);
       src.set<Teuchos::Array<std::string>>("regions", regions);
       src.set<std::string>("spatial distribution method", weight);
       src.set<bool>("use volume fractions", WeightVolumeSubmodel_(regions));
+      if (pkname == "flow" && domain == "fracture") src.set<bool>("scale by aperture", false);
 
-      Teuchos::ParameterList* srcfn = &src.sublist("well");
+      Teuchos::ParameterList* srcfn = &src.sublist((pkname == "flow") ? "well" : "source");
 
       if (srctype == "peaceman_well") {
         srcfn->set<std::string>("submodel", "bhp");

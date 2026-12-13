@@ -312,35 +312,20 @@
         <Parameter name="error control options" type="Array(string)" value="{pressure, residual}"/>
         <Parameter name="linear solver" type="string" value="AztecOO"/>
         <Parameter name="preconditioner" type="string" value="Hypre AMG"/>
-        <Parameter name="time integration method" type="string" value="BDF1"/>
-        <ParameterList name="BDF1">
-          <Parameter name="timestep controller type" type="string" value="standard"/>
-          <ParameterList name="timestep controller standard parameters">
-            <Parameter name="max iterations" type="int" value="15"/>
-            <Parameter name="min iterations" type="int" value="10"/>
-            <Parameter name="timestep increase factor" type="double" value="1.19999999999999996e+00"/>
-            <Parameter name="timestep reduction factor" type="double" value="8.00000000000000044e-01"/>
-            <Parameter name="max timestep" type="double" value="4.32340000000000000e+17"/>
-            <Parameter name="min timestep" type="double" value="9.99999999999999955e-07"/>
-          </ParameterList>
-          <Parameter name="solver type" type="string" value="nka"/>
-          <ParameterList name="nka parameters">
-            <Parameter name="nonlinear tolerance" type="double" value="1.00000000000000008e-05"/>
-            <Parameter name="diverged tolerance" type="double" value="1.00000000000000000e+10"/>
-            <Parameter name="diverged l2 tolerance" type="double" value="1.00000000000000000e+10"/>
-            <Parameter name="max du growth factor" type="double" value="1.00000000000000000e+03"/>
-            <Parameter name="max divergent iterations" type="int" value="3"/>
-            <Parameter name="max nka vectors" type="int" value="10"/>
-            <Parameter name="limit iterations" type="int" value="20"/>
-            <Parameter name="modify correction" type="bool" value="false"/>
-          </ParameterList>
-          <Parameter name="max preconditioner lag iterations" type="int" value="5"/>
-          <Parameter name="extrapolate initial guess" type="bool" value="true"/>
-          <Parameter name="restart tolerance relaxation factor" type="double" value="1.00000000000000000e+00"/>
-          <Parameter name="restart tolerance relaxation factor damping" type="double" value="1.00000000000000000e+00"/>
-          <Parameter name="nonlinear iteration initial guess extrapolation order" type="int" value="1"/>
-          <ParameterList name="verbose object">
-            <Parameter name="verbosity level" type="string" value="high"/>
+        <Parameter name="time integration method" type="string" value="none"/>
+      </ParameterList>
+      <ParameterList name="source terms">
+        <ParameterList name="wells">
+          <ParameterList name="Extraction Well">
+            <Parameter name="regions" type="Array(string)" value="{Well}"/>
+            <Parameter name="spatial distribution method" type="string" value="volume"/>
+            <Parameter name="use volume fractions" type="bool" value="false"/>
+            <Parameter name="scale by aperture" type="bool" value="false"/>
+            <ParameterList name="well">
+              <ParameterList name="function-constant">
+                <Parameter name="value" type="double" value="3.00000000000000006e-03"/>
+              </ParameterList>
+            </ParameterList>
           </ParameterList>
         </ParameterList>
       </ParameterList>
@@ -399,46 +384,37 @@
         <Parameter name="error control options" type="Array(string)" value="{energy}"/>
         <Parameter name="linear solver" type="string" value="AztecOO"/>
         <Parameter name="preconditioner" type="string" value="Hypre AMG"/>
-        <Parameter name="time integration method" type="string" value="BDF1"/>
-        <ParameterList name="BDF1">
-          <Parameter name="timestep controller type" type="string" value="standard"/>
-          <ParameterList name="timestep controller standard parameters">
-            <Parameter name="max iterations" type="int" value="15"/>
-            <Parameter name="min iterations" type="int" value="10"/>
-            <Parameter name="timestep increase factor" type="double" value="1.19999999999999996e+00"/>
-            <Parameter name="timestep reduction factor" type="double" value="8.00000000000000044e-01"/>
-            <Parameter name="max timestep" type="double" value="4.32340000000000000e+17"/>
-            <Parameter name="min timestep" type="double" value="9.99999999999999955e-07"/>
-          </ParameterList>
-          <Parameter name="solver type" type="string" value="nka"/>
-          <ParameterList name="nka parameters">
-            <Parameter name="nonlinear tolerance" type="double" value="1.00000000000000008e-05"/>
-            <Parameter name="diverged tolerance" type="double" value="1.00000000000000000e+10"/>
-            <Parameter name="diverged l2 tolerance" type="double" value="1.00000000000000000e+10"/>
-            <Parameter name="max du growth factor" type="double" value="1.00000000000000000e+03"/>
-            <Parameter name="max divergent iterations" type="int" value="3"/>
-            <Parameter name="max nka vectors" type="int" value="10"/>
-            <Parameter name="limit iterations" type="int" value="20"/>
-            <Parameter name="modify correction" type="bool" value="false"/>
-          </ParameterList>
-          <Parameter name="max preconditioner lag iterations" type="int" value="5"/>
-          <Parameter name="extrapolate initial guess" type="bool" value="true"/>
-          <Parameter name="restart tolerance relaxation factor" type="double" value="1.00000000000000000e+00"/>
-          <Parameter name="restart tolerance relaxation factor damping" type="double" value="1.00000000000000000e+00"/>
-          <Parameter name="nonlinear iteration initial guess extrapolation order" type="int" value="1"/>
-          <ParameterList name="verbose object">
-            <Parameter name="verbosity level" type="string" value="high"/>
-          </ParameterList>
-        </ParameterList>
+        <Parameter name="time integration method" type="string" value="none"/>
       </ParameterList>
       <ParameterList name="source terms">
-        <ParameterList name="Extraction Well">
-          <Parameter name="regions" type="Array(string)" value="{Well}"/>
-          <Parameter name="spatial distribution method" type="string" value="volume"/>
-          <Parameter name="use volume fractions" type="bool" value="false"/>
-          <ParameterList name="well">
-            <ParameterList name="function-constant">
-              <Parameter name="value" type="double" value="1.20000000000000000e+03"/>
+        <ParameterList name="others">
+          <ParameterList name="Extraction Well">
+            <Parameter name="regions" type="Array(string)" value="{Well}"/>
+            <Parameter name="spatial distribution method" type="string" value="volume"/>
+            <Parameter name="use volume fractions" type="bool" value="false"/>
+            <ParameterList name="source">
+              <ParameterList name="function-constant">
+                <Parameter name="value" type="double" value="1.20000000000000000e+03"/>
+              </ParameterList>
+            </ParameterList>
+          </ParameterList>
+        </ParameterList>
+        <ParameterList name="linear relaxation">
+          <ParameterList name="Relaxation">
+            <Parameter name="regions" type="Array(string)" value="{EntireDomain}"/>
+            <Parameter name="spatial distribution method" type="string" value="none"/>
+            <ParameterList name="source">
+              <Parameter name="number of dofs" type="int" value="2"/>
+              <ParameterList name="dof 1 function">
+                <ParameterList name="function-constant">
+                  <Parameter name="value" type="double" value="5.00000000000000028e-02"/>
+                </ParameterList>
+              </ParameterList>
+              <ParameterList name="dof 2 function">
+                <ParameterList name="function-constant">
+                  <Parameter name="value" type="double" value="6.86869000000000028e+02"/>
+                </ParameterList>
+              </ParameterList>
             </ParameterList>
           </ParameterList>
         </ParameterList>
@@ -470,6 +446,8 @@
       <Parameter name="master PK index" type="int" value="0"/>
       <Parameter name="domain name" type="string" value="fracture"/>
       <ParameterList name="time integrator">
+        <Parameter name="include coupling terms" type="bool" value="true"/>
+        <Parameter name="use CPTR preconditioner" type="bool" value="true"/>
         <Parameter name="error control options" type="Array(string)" value="{residual}"/>
         <Parameter name="linear solver" type="string" value="AztecOO"/>
         <Parameter name="preconditioner" type="string" value="Hypre AMG"/>
@@ -507,6 +485,9 @@
       </ParameterList>
       <ParameterList name="verbose object">
         <Parameter name="verbosity level" type="string" value="high"/>
+      </ParameterList>
+      <ParameterList name="physical models and assumptions">
+        <Parameter name="flow and transport in fractures" type="bool" value="true"/>
       </ParameterList>
     </ParameterList>
   </ParameterList>
@@ -554,6 +535,14 @@
     </ParameterList>
   </ParameterList>
   <ParameterList name="preconditioners">
+    <ParameterList name="ILU">
+      <Parameter name="preconditioning method" type="string" value="ILU"/>
+      <ParameterList name="ILU parameters">
+        <Parameter name="ilu(k) fill level" type="int" value="2"/>
+        <Parameter name="rescale rows" type="bool" value="true"/>
+        <Parameter name="verbosity" type="int" value="0"/>
+      </ParameterList>
+    </ParameterList>
     <ParameterList name="Trilinos ML">
       <Parameter name="preconditioning method" type="string" value="ml"/>
       <ParameterList name="ml parameters">
@@ -599,9 +588,9 @@
     </ParameterList>
   </ParameterList>
   <ParameterList name="analysis">
-    <ParameterList name="domain">
+    <ParameterList name="fracture">
       <Parameter name="used boundary condition regions" type="Array(string)" value="{}"/>
-      <Parameter name="used source regions" type="Array(string)" value="{Well, Well}"/>
+      <Parameter name="used source regions" type="Array(string)" value="{Well, EntireDomain}"/>
       <Parameter name="used observation regions" type="Array(string)" value="{}"/>
     </ParameterList>
     <ParameterList name="verbose object">

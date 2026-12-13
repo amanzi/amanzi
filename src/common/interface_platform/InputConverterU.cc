@@ -616,7 +616,18 @@ Teuchos::ParameterList
 InputConverterU::CreateAnalysis_()
 {
   Teuchos::ParameterList out_list;
-  auto& domain_list = out_list.sublist("domain");
+  // without matrix, all regions are defined on the fracture network
+  auto& domain_list = out_list.sublist(fracture_only_ ? "fracture" : "domain");
+
+  auto unique = [this](std::vector<std::string> names) {
+    names.erase(SelectUniqueEntries(names.begin(), names.end()), names.end());
+    return names;
+  };
+  if (fracture_only_) {
+    vv_bc_regions_ = unique(vv_bc_regions_);
+    vv_src_regions_ = unique(vv_src_regions_);
+    vv_obs_regions_ = unique(vv_obs_regions_);
+  }
 
   domain_list.set<Teuchos::Array<std::string>>("used boundary condition regions", vv_bc_regions_);
   domain_list.set<Teuchos::Array<std::string>>("used source regions", vv_src_regions_);

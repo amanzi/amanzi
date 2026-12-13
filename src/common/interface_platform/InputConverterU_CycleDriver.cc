@@ -914,6 +914,29 @@ InputConverterU::FinalizeMPC_PKs_(Teuchos::ParameterList& glist)
         .set<std::string>("domain name", "surface");
     }
 
+    // default options of the strongly coupled flow and energy PK
+    if (pktype == "flow and energy pt") {
+      auto& ti = pk_list.sublist(name).sublist("time integrator");
+      ti.set<bool>("include coupling terms", true);
+      ti.set<bool>("use CPTR preconditioner", true);
+    }
+
+    // strongly coupled PKs on the fracture network: the MPC owns the time
+    // integrator and must know that flow is on manifold
+    if (pktype == "flow and energy pt" && fracture_only_) {
+      pk_list.sublist(name)
+        .sublist("physical models and assumptions")
+        .set<bool>("flow and transport in fractures", true);
+
+      auto pks = pk_list.sublist(name).get<Teuchos::Array<std::string>>("PKs order");
+      for (const auto& pkname : pks) {
+        auto& tmp = pk_list.sublist(pkname).sublist("time integrator");
+        tmp.set<std::string>("time integration method", "none");
+        tmp.remove("BDF1", false);
+        tmp.remove("initialization", false);
+      }
+    }
+
     if (pktype == "flow and energy matrix fracture") {
       std::vector<std::string> name_pks = { "flow matrix fracture", "energy matrix fracture" };
 

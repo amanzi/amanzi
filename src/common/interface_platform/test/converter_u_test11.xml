@@ -144,7 +144,6 @@
         <cap_pressure model="saturated"/>
         <rel_perm model="mualem"/>
         <thermal_properties model="constant">
-          <liquid_conductivity model="iapws95"/>
           <solid_conductivity model="constant" value="0.5"/>
           <liquid_heat_capacity cv="76.0" model="linear"/>
           <solid_heat_capacity cv="1180.0 J/K/kg" model="linear"/>
@@ -173,8 +172,19 @@
     <sources>
       <source name="Extraction Well">
         <assigned_regions>Well</assigned_regions>
+        <liquid_phase name="water">
+          <liquid_component name="water">
+            <volume_weighted function="constant" start="0.0" value="3.0e-3 kg/s"/>
+          </liquid_component>
+        </liquid_phase>
         <thermal_component>
           <volume_weighted function="constant" start="0.0" value="1200.0 J/s"/>
+        </thermal_component>
+      </source>
+      <source name="Relaxation">
+        <assigned_regions>EntireDomain</assigned_regions>
+        <thermal_component>
+          <linear_relaxation coefficient="5.0e-2 W/m^3/K" reference_temperature="686.869 K"/>
         </thermal_component>
       </source>
     </sources>
