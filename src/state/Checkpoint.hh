@@ -99,13 +99,19 @@ class Checkpoint : public Utils::IOEvent {
     return true;
   }
 
+  // Files are numbered by file_number, or by S's cycle if file_number < 0.
   void Write(const State& S,
              WriteType write_type = WriteType::STANDARD,
-             Amanzi::ObservationData* obs_data = nullptr);
+             Amanzi::ObservationData* obs_data = nullptr,
+             int file_number = -1);
 
   void CreateFile(int cycle);
   void CreateFinalFile(int cycle);
   void Finalize();
+
+  // Name of the file (or directory, if not single file) written for this
+  // number, suitable for "restart from checkpoint file".
+  std::string Filename(int file_number) const;
 
   // i/o
   void WriteVector(const Epetra_MultiVector& vec, const std::vector<std::string>& names) const;
@@ -118,6 +124,7 @@ class Checkpoint : public Utils::IOEvent {
 
  protected:
   void ReadParameters_();
+  std::string Filebase_(int file_number) const;
 
   std::string filebasename_;
   int filenamedigits_;

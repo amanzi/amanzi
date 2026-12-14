@@ -190,26 +190,40 @@ Checkpoint::ReadParameters_()
 };
 
 
+std::string
+Checkpoint::Filebase_(int file_number) const
+{
+  std::stringstream oss;
+  oss << filebasename_;
+  oss.fill('0');
+  oss.width(filenamedigits_);
+  oss << std::right << file_number;
+  return oss.str();
+}
+
+
+std::string
+Checkpoint::Filename(int file_number) const
+{
+  return single_file_ ? Filebase_(file_number) + ".h5" : Filebase_(file_number);
+}
+
+
 void
 Checkpoint::CreateFile(const int cycle)
 {
   // create the restart directory
-  std::stringstream oss;
-  oss.flush();
-  oss << filebasename_;
-  oss.fill('0');
-  oss.width(filenamedigits_);
-  oss << std::right << cycle;
+  std::string filebase = Filebase_(cycle);
 
   if (single_file_) {
-    output_["domain"]->createDataFile(oss.str());
+    output_["domain"]->createDataFile(filebase);
     output_["domain"]->open_h5file();
 
   } else {
-    std::filesystem::create_directory(oss.str());
+    std::filesystem::create_directory(filebase);
     for (const auto& file_out : output_) {
       Key filename = Keys::replace_all(file_out.first, ":", "-");
-      std::filesystem::path chkp_file = std::filesystem::path(oss.str()) / filename;
+      std::filesystem::path chkp_file = std::filesystem::path(filebase) / filename;
       file_out.second->createDataFile(chkp_file.string());
       file_out.second->open_h5file();
     }
@@ -220,21 +234,14 @@ Checkpoint::CreateFile(const int cycle)
 void
 Checkpoint::CreateFinalFile(const int cycle)
 {
-  std::stringstream oss;
-  oss.flush();
-  oss << filebasename_;
-  oss.fill('0');
-  oss.width(filenamedigits_);
-  oss << std::right << cycle;
-
   if (single_file_) {
-    std::string ch_file = oss.str() + ".h5";
+    std::string ch_file = Filename(cycle);
     std::string ch_final = filebasename_ + "_final.h5";
     if (std::filesystem::is_regular_file(ch_final.data()
       )) std::filesystem::remove(ch_final.data());
     std::filesystem::create_hard_link(ch_file.data(), ch_final.data());
   } else {
-    std::string ch_dir = oss.str();
+    std::string ch_dir = Filename(cycle);
     std::string ch_final = filebasename_ + "_final";
     if (std::filesystem::is_directory(ch_final.data() )) std::filesystem::remove(ch_final.data());
     std::filesystem::create_symlink(ch_dir.data(), ch_final.data());
@@ -261,17 +268,21 @@ Checkpoint::Finalize()
 
 
 void
-Checkpoint::Write(const State& S, WriteType write_type, Amanzi::ObservationData* obs_data)
+Checkpoint::Write(const State& S,
+                  WriteType write_type,
+                  Amanzi::ObservationData* obs_data,
+                  int file_number)
 {
   if (!is_disabled()) {
-    CreateFile(S.get_cycle());
+    if (file_number < 0) file_number = S.get_cycle();
+    CreateFile(file_number);
 
     // write num procs, as checkpoint files are specific to this
     Write("mpi_num_procs", S.GetMesh()->getComm()->NumProc());
 
     // create hard link to the final file
     if ((write_type == WriteType::FINAL) && S.GetMesh()->getComm()->MyPID() == 0)
-      CreateFinalFile(S.get_cycle());
+      CreateFinalFile(file_number);
 
     for (auto it = S.data_begin(); it != S.data_end(); ++it) {
       it->second->WriteCheckpoint(*this, write_type == WriteType::POST_MORTEM);
