@@ -379,7 +379,7 @@ InputConverterU::TranslateCycleDriver_()
             params.basename = mpcs[params.pks[0]].basename + " and " + mpcs[params.pks[1]].basename;
           }
           // FIXME
-          if (params.basename == "flow and energy") params.basename += " pt";
+          if (params.basename == "flow and energy") params.basename += (energy_ph_) ? " ph" : " pt";
           Teuchos::ParameterList& aux =
             pk_tree_list.sublist(Keys::merge(mode, mpc.first, delimiter));
           aux.set<std::string>("PK type", params.basename);
@@ -915,15 +915,15 @@ InputConverterU::FinalizeMPC_PKs_(Teuchos::ParameterList& glist)
     }
 
     // default options of the strongly coupled flow and energy PK
-    if (pktype == "flow and energy pt") {
+    if (pktype == "flow and energy pt" || pktype == "flow and energy ph") {
       auto& ti = pk_list.sublist(name).sublist("time integrator");
-      ti.set<bool>("include coupling terms", true);
+      if (pktype == "flow and energy pt") ti.set<bool>("include coupling terms", true);
       ti.set<bool>("use CPTR preconditioner", true);
     }
 
     // strongly coupled PKs on the fracture network: the MPC owns the time
     // integrator and must know that flow is on manifold
-    if (pktype == "flow and energy pt" && fracture_only_) {
+    if ((pktype == "flow and energy pt" || pktype == "flow and energy ph") && fracture_only_) {
       pk_list.sublist(name)
         .sublist("physical models and assumptions")
         .set<bool>("flow and transport in fractures", true);

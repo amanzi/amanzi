@@ -203,6 +203,15 @@ InputConverterU::TranslateFlow_(const std::string& mode,
   flow_list->sublist("operators") = TranslateDiffusionOperator_(
     disc_method, pc_method, nonlinear_solver, nonlinear_coef, "vapor matrix", domain, true);
 
+  // The MPC builds coupling operators from these lists, so that the manifold
+  // options must be present explicitly.
+  if (fracture_only_ && domain == "fracture") {
+    auto& tmp = flow_list->sublist("operators").sublist("diffusion operator");
+    for (const auto& name : { "matrix", "preconditioner" }) {
+      tmp.sublist(name).set<bool>("manifolds", true).set<bool>("use manifold flux", true);
+    }
+  }
+
   // insert time integrator
   std::string err_options, unstr_controls;
   if (mode == "steady") {

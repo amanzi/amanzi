@@ -64,6 +64,7 @@ InputConverterU::Translate(int rank, int num_proc)
   ModifyDefaultPhysicalConstants_();
   ParseModelDescription_();
   ParseFractureNetwork_();
+  ParseEnergyModel_();
   ParseGlobalNumericalControls_();
   ParseMisc_();
 
@@ -433,6 +434,28 @@ InputConverterU::ParseModelDescription_()
   node = GetUniqueElementByTagsString_(node_list->item(0), "author", flag);
   if (flag && vo_->getVerbLevel() >= Teuchos::VERB_HIGH)
     *vo_->os() << "AUTHOR: " << mm.transcode(node->getTextContent()) << std::endl;
+}
+
+
+/* ******************************************************************
+* Select formulation of the energy PK. It is required before the PK
+* list is parsed, since the state depends on the primary variables.
+****************************************************************** */
+void
+InputConverterU::ParseEnergyModel_()
+{
+  MemoryManager mm;
+
+  DOMNodeList* node_list = doc_->getElementsByTagName(mm.transcode("process_kernels"));
+  if (node_list->getLength() == 0) return;
+
+  DOMElement* element = static_cast<DOMElement*>(node_list->item(0));
+  DOMNodeList* energy = element->getElementsByTagName(mm.transcode("energy"));
+
+  for (int i = 0; i < energy->getLength(); ++i) {
+    std::string model = GetAttributeValueS_(energy->item(i), "model", TYPE_NONE, false, "");
+    if (model == "energy ph") energy_ph_ = true;
+  }
 }
 
 

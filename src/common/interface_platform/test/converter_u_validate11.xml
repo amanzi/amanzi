@@ -285,6 +285,8 @@
             <Parameter name="nonlinear coefficient" type="string" value="standard: cell"/>
             <Parameter name="schema" type="Array(string)" value="{face, cell}"/>
             <Parameter name="preconditioner schema" type="Array(string)" value="{face, cell}"/>
+            <Parameter name="manifolds" type="bool" value="true"/>
+            <Parameter name="use manifold flux" type="bool" value="true"/>
           </ParameterList>
           <ParameterList name="preconditioner">
             <Parameter name="discretization primary" type="string" value="mfd: optimized for sparsity"/>
@@ -294,6 +296,8 @@
             <Parameter name="schema" type="Array(string)" value="{face, cell}"/>
             <Parameter name="preconditioner schema" type="Array(string)" value="{face, cell}"/>
             <Parameter name="Newton correction" type="string" value="approximate Jacobian"/>
+            <Parameter name="manifolds" type="bool" value="true"/>
+            <Parameter name="use manifold flux" type="bool" value="true"/>
           </ParameterList>
           <ParameterList name="vapor matrix">
             <Parameter name="discretization primary" type="string" value="mfd: optimized for sparsity"/>
@@ -344,6 +348,7 @@
             <Parameter name="nonlinear coefficient" type="string" value="standard: cell"/>
             <Parameter name="schema" type="Array(string)" value="{face, cell}"/>
             <Parameter name="preconditioner schema" type="Array(string)" value="{face, cell}"/>
+            <Parameter name="manifolds" type="bool" value="true"/>
           </ParameterList>
           <ParameterList name="preconditioner">
             <Parameter name="discretization primary" type="string" value="mfd: optimized for sparsity"/>
@@ -352,6 +357,7 @@
             <Parameter name="nonlinear coefficient" type="string" value="standard: cell"/>
             <Parameter name="schema" type="Array(string)" value="{face, cell}"/>
             <Parameter name="preconditioner schema" type="Array(string)" value="{face, cell}"/>
+            <Parameter name="manifolds" type="bool" value="true"/>
           </ParameterList>
         </ParameterList>
       </ParameterList>
@@ -446,8 +452,6 @@
       <Parameter name="master PK index" type="int" value="0"/>
       <Parameter name="domain name" type="string" value="fracture"/>
       <ParameterList name="time integrator">
-        <Parameter name="include coupling terms" type="bool" value="true"/>
-        <Parameter name="use CPTR preconditioner" type="bool" value="true"/>
         <Parameter name="error control options" type="Array(string)" value="{residual}"/>
         <Parameter name="linear solver" type="string" value="AztecOO"/>
         <Parameter name="preconditioner" type="string" value="Hypre AMG"/>
@@ -482,6 +486,8 @@
             <Parameter name="verbosity level" type="string" value="high"/>
           </ParameterList>
         </ParameterList>
+        <Parameter name="include coupling terms" type="bool" value="true"/>
+        <Parameter name="use CPTR preconditioner" type="bool" value="true"/>
       </ParameterList>
       <ParameterList name="verbose object">
         <Parameter name="verbosity level" type="string" value="high"/>
@@ -535,14 +541,6 @@
     </ParameterList>
   </ParameterList>
   <ParameterList name="preconditioners">
-    <ParameterList name="ILU">
-      <Parameter name="preconditioning method" type="string" value="ILU"/>
-      <ParameterList name="ILU parameters">
-        <Parameter name="ilu(k) fill level" type="int" value="2"/>
-        <Parameter name="rescale rows" type="bool" value="true"/>
-        <Parameter name="verbosity" type="int" value="0"/>
-      </ParameterList>
-    </ParameterList>
     <ParameterList name="Trilinos ML">
       <Parameter name="preconditioning method" type="string" value="ml"/>
       <ParameterList name="ml parameters">
@@ -584,6 +582,14 @@
         <Parameter name="fact: level-of-fill" type="int" value="0"/>
         <Parameter name="overlap" type="int" value="0"/>
         <Parameter name="schwarz: combine mode" type="string" value="Add"/>
+      </ParameterList>
+    </ParameterList>
+    <ParameterList name="ILU">
+      <Parameter name="preconditioning method" type="string" value="ILU"/>
+      <ParameterList name="ILU parameters">
+        <Parameter name="ilu(k) fill level" type="int" value="2"/>
+        <Parameter name="rescale rows" type="bool" value="true"/>
+        <Parameter name="verbosity" type="int" value="0"/>
       </ParameterList>
     </ParameterList>
   </ParameterList>

@@ -84,6 +84,13 @@ InputConverterU::TranslateEnergy_(const std::string& domain, const std::string& 
   out_list.sublist("operators") = TranslateDiffusionOperator_(
     disc_method, pc_method, nonlinear_solver, "standard-cell", "", domain, false, "energy");
 
+  if (fracture_only_ && domain == "fracture") {
+    auto& tmp = out_list.sublist("operators").sublist("diffusion operator");
+    for (const auto& name : { "matrix", "preconditioner" }) {
+      tmp.sublist(name).set<bool>("manifolds", true);
+    }
+  }
+
   if (disc_method == "fv-default") {
     out_list.sublist("operators").sublist("diffusion operator").sublist("conductivity")
       .set<std::string>("upwind method", "upwind: darcy velocity")
@@ -153,7 +160,8 @@ InputConverterU::TranslateEnergy_(const std::string& domain, const std::string& 
       if (model_l == "iapws95") {
         auto& liquid = tmp.sublist("liquid phase");
         liquid.set<std::string>("eos type", model_l);
-        if (eos_spline_) liquid.set<bool>("use iapws95 spline rho/T", true);
+        if (eos_spline_)
+          liquid.set<bool>(energy_ph_ ? "use iapws95 spline p/h" : "use iapws95 spline rho/T", true);
       } else {
         tmp.sublist("liquid phase")
           .set<std::string>("eos type", model_l)

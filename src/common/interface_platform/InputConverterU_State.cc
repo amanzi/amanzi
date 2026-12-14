@@ -726,7 +726,7 @@ InputConverterU::TranslateState_()
 
       // -- uniform temperature
       node = GetUniqueElementByTagsString_(inode, "uniform_temperature", flag);
-      if (flag) {
+      if (flag && !energy_ph_) {
         auto ics = ParseCondList_(node, "uniform_temperature", 0.0, 1000.0, "K", false);
 
         Teuchos::ParameterList& icfn = out_ic.sublist("temperature")
@@ -741,9 +741,12 @@ InputConverterU::TranslateState_()
 
       // -- temperature
       node = GetUniqueElementByTagsString_(inode, "temperature", flag);
-      if (flag) {
+      if (flag && !energy_ph_) {
         TranslateFieldIC_(node, "temperature", "K", reg_str, regions, out_ic, "value", { "*" });
       }
+
+      // -- enthalpy
+      if (energy_ph_) TranslateEnthalpyIC_(inode, "domain", reg_str, regions, out_ic);
 
       // -- geochemical condition
       node = GetUniqueElementByTagsString_(
@@ -956,7 +959,7 @@ InputConverterU::TranslateState_()
 
       // -- uniform temperature
       node = GetUniqueElementByTagsString_(inode, "uniform_temperature", flag);
-      if (flag) {
+      if (flag && !energy_ph_) {
         double val = GetAttributeValueD_(node, "value", TYPE_NUMERICAL, 0.0, 1000.0, "K");
 
         Teuchos::ParameterList& temperature_ic = out_ic.sublist("fracture-temperature");
@@ -971,9 +974,12 @@ InputConverterU::TranslateState_()
 
       // -- temperature
       node = GetUniqueElementByTagsString_(inode, "temperature", flag);
-      if (flag)
+      if (flag && !energy_ph_)
         TranslateFieldIC_(
           node, "fracture-temperature", "K", reg_str, regions, out_ic, "value", { "*" });
+
+      // -- enthalpy
+      if (energy_ph_) TranslateEnthalpyIC_(inode, "fracture", reg_str, regions, out_ic);
     }
   }
 
@@ -1547,14 +1553,19 @@ InputConverterU::AddSecondaryFieldEvaluator_(Teuchos::ParameterList& out_ev,
 void
 InputConverterU::AddIAPWS95Evaluators_(Teuchos::ParameterList& out_ev, const std::string& domain)
 {
+  // pressure-temperature and pressure-enthalpy formulations
+  std::string type = energy_ph_ ? "iapws95 ph " : "iapws95 ";
+  std::string spline = energy_ph_ ? "use iapws95 spline p/h" : "use iapws95 spline rho/T";
+  std::string energy = energy_ph_ ? "internal_energy" : "internal_energy_liquid";
+
   std::vector<std::pair<std::string, std::string>> fields = {
-    { "thermodynamic_state", "iapws95 state" },
-    { "mass_density_liquid", "iapws95 density" },
-    { "molar_density_liquid", "iapws95 density" },
-    { "temperature", "iapws95 temperature" },
-    { "isothermal_compressibility", "iapws95 isothermal compressibility" },
-    { "internal_energy_liquid", "iapws95 internal energy" },
-    { "viscosity_liquid", "iapws95 viscosity" }
+    { "thermodynamic_state", type + "state" },
+    { "mass_density_liquid", type + "density" },
+    { "molar_density_liquid", type + "density" },
+    { "temperature", type + "temperature" },
+    { "isothermal_compressibility", type + "isothermal compressibility" },
+    { energy, type + "internal energy" },
+    { "viscosity_liquid", type + "viscosity" }
   };
 
   for (const auto& field : fields) {
@@ -1563,7 +1574,43 @@ InputConverterU::AddIAPWS95Evaluators_(Teuchos::ParameterList& out_ev, const std
     ev.set<std::string>("domain name", domain);
 
     if (eos_spline_ && (field.first == "thermodynamic_state" || field.first == "viscosity_liquid"))
-      ev.set<bool>("use iapws95 spline rho/T", true);
+      ev.set<bool>(spline, true);
+  }
+}
+
+
+/* ******************************************************************
+* Initial enthalpy replaces initial temperature for the PH formulation,
+* since temperature becomes a secondary field.
+****************************************************************** */
+void
+InputConverterU::TranslateEnthalpyIC_(xercesc::DOMNode* inode,
+                                      const std::string& domain,
+                                      const std::string& reg_str,
+                                      const std::vector<std::string>& regions,
+                                      Teuchos::ParameterList& out_ic)
+{
+  bool flag;
+  DOMNode* node = GetUniqueElementByTagsString_(inode, "enthalpy", flag);
+  if (flag) {
+    TranslateFieldIC_(node,
+                      Keys::getKey(domain, "enthalpy"),
+                      "J/mol",
+                      reg_str,
+                      regions,
+                      out_ic,
+                      "value",
+                      { "*" });
+  } else {
+    bool flag_t1, flag_t2;
+    GetUniqueElementByTagsString_(inode, "uniform_temperature", flag_t1);
+    GetUniqueElementByTagsString_(inode, "temperature", flag_t2);
+    if (flag_t1 || flag_t2) {
+      Errors::Message msg;
+      msg << "Energy model \"energy ph\" requires initial enthalpy: use element \"enthalpy\" "
+          << "instead of \"temperature\" in initial conditions.\n";
+      Exceptions::amanzi_throw(msg);
+    }
   }
 }
 

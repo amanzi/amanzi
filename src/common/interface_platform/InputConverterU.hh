@@ -97,6 +97,7 @@ class InputConverterU : public InputConverter {
       isothermal_(true),
       eos_iapws95_(false),
       eos_spline_(false),
+      energy_ph_(false),
       gravity_on_(true),
       const_gravity_(GRAVITY_MAGNITUDE),
       const_atm_pressure_(ATMOSPHERIC_PRESSURE),
@@ -125,6 +126,7 @@ class InputConverterU : public InputConverter {
       isothermal_(true),
       eos_iapws95_(false),
       eos_spline_(false),
+      energy_ph_(false),
       gravity_on_(true),
       const_gravity_(GRAVITY_MAGNITUDE),
       const_atm_pressure_(ATMOSPHERIC_PRESSURE),
@@ -159,6 +161,7 @@ class InputConverterU : public InputConverter {
   void ParseSolutes_();
   void ParseModelDescription_();
   void ParseFractureNetwork_();
+  void ParseEnergyModel_();
   void ModifyDefaultPhysicalConstants_();
   void ParseGlobalNumericalControls_();
   void ParseMisc_();
@@ -268,6 +271,12 @@ class InputConverterU : public InputConverter {
                                    const std::string& type,
                                    const std::string& eos_table_name,
                                    const std::vector<KeyPair>& deps = {});
+
+  void TranslateEnthalpyIC_(xercesc::DOMNode* inode,
+                            const std::string& domain,
+                            const std::string& reg_str,
+                            const std::vector<std::string>& regions,
+                            Teuchos::ParameterList& out_ic);
 
   void AddIAPWS95Evaluators_(Teuchos::ParameterList& out_ev, const std::string& domain);
 
@@ -399,6 +408,7 @@ class InputConverterU : public InputConverter {
 
   std::string eos_lookup_table_, eos_model_;
   bool eos_iapws95_, eos_spline_; // IAPWS95 evaluators and their spline option
+  bool energy_ph_;                // energy PK uses pressure and enthalpy as primary variables
 
   // global physical constants prefixed with "const"
   bool gravity_on_;

@@ -116,7 +116,7 @@ TEST(CONVERTER_BASE)
   int MyPID = comm.MyPID();
 
   // read parameter list
-  for (int i = 1; i < 12; i++) {
+  for (int i = 1; i < 13; i++) {
     std::stringstream xmlFileName, id;
     id << std::setw(2) << std::setfill('0') << i;
     xmlFileName << "test/converter_u_test" << id.str() << ".xml";

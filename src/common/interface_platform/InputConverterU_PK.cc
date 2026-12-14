@@ -443,7 +443,7 @@ InputConverterU::TranslateDiffusionOperator_(const std::string& disc_methods,
 
   tmp_list.set<std::string>("discretization primary", methods[0]);
   tmp_list.set<std::string>("discretization secondary", methods[1]);
-  if (gravity_on_) tmp_list.set<bool>("gravity", gravity);
+  tmp_list.set<bool>("gravity", (gravity_on_) ? gravity : false);
 
   // process nonlinear coefficient for PDE operators
   std::string nonlinear_coef_out(nonlinear_coef);
