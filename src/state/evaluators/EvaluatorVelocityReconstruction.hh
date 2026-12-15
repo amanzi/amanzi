@@ -9,17 +9,45 @@
 
 /*!
 
-Computes a reconstructed velocity field given a face-based flux field and
-density.
+Computes a cell-centered velocity field, reconstructed from a face-based water
+flux by least squares on each cell's faces, using only geometric information.
+The water flux is a molar flux integrated over each face, :math:`[mol \, s^{-1}]`.
+
+In the subsurface, this is the Darcy velocity, :math:`[m \, s^{-1}]`:
+
+.. math::
+
+   \mathbf{v} = \frac{\mathbf{q}}{n_l}
+
+where :math:`\mathbf{q}` is the reconstructed flux density and :math:`n_l` is the molar
+density of liquid water.
+
+On the surface, the face "area" is a length, so the reconstructed flux is per unit
+width, and the velocity, :math:`[m \, s^{-1}]`, also divides by ponded depth:
+
+.. math::
+
+   \mathbf{v} = \left\{ \begin{array}{ll}
+      \frac{\mathbf{q}}{n_l \, h} & \qquad h > h_{min} \\
+      0 & \qquad h \le h_{min}
+   \end{array} \right.
 
 `"evaluator type`" = `"velocity reconstruction`"
 
 .. _evaluator-velocity-reconstruction-spec:
 .. admonition:: evaluator-velocity-reconstruction-spec
 
+   * `"is surface`" ``[bool]`` If true, divides by ponded depth.  Defaults to
+     true if the domain name contains "surface", false otherwise.
+
+   * `"minimum ponded depth [m]`" ``[double]`` **1.e-2** Only used on the
+     surface: below this ponded depth, velocity is set to zero.
+
    KEYS:
-   - `"water flux`"
-   - `"molar density liquid`"
+
+   - `"water flux`" **DOMAIN-water_flux**
+   - `"molar density liquid`" **DOMAIN-molar_density_liquid**
+   - `"ponded depth`" **DOMAIN-ponded_depth** Only used on the surface.
 
 */
 
@@ -69,6 +97,9 @@ class EvaluatorVelocityReconstruction
  protected:
   Key flux_key_;
   Key molar_dens_key_;
+  Key depth_key_;
+  bool is_surface_;
+  double min_depth_;
   Teuchos::RCP<const AmanziMesh::Mesh> mesh_;
 
  private:
