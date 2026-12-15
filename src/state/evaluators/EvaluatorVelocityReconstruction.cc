@@ -29,7 +29,7 @@ EvaluatorVelocityReconstruction::EvaluatorVelocityReconstruction(Teuchos::Parame
   dependencies_.insert({ molar_dens_key_, tag });
 
   is_surface_ = plist.get<bool>("is surface", Keys::in(domain, "surface"));
-  min_depth_ = plist.get<double>("minimum ponded depth [m]", 1.e-2);
+  min_depth_ = plist.get<double>("minimum ponded depth [m]", 1.e-5);
   if (is_surface_) {
     depth_key_ = Keys::readKey(plist, domain, "ponded depth", "ponded_depth");
     dependencies_.insert({ depth_key_, tag });

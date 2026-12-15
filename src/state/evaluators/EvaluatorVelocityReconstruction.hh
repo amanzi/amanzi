@@ -40,14 +40,27 @@ width, and the velocity, :math:`[m \, s^{-1}]`, also divides by ponded depth:
    * `"is surface`" ``[bool]`` If true, divides by ponded depth.  Defaults to
      true if the domain name contains "surface", false otherwise.
 
-   * `"minimum ponded depth [m]`" ``[double]`` **1.e-2** Only used on the
-     surface: below this ponded depth, velocity is set to zero.
+   * `"minimum ponded depth [m]`" ``[double]`` **1.e-5** Only used on the
+     surface: below this ponded depth, velocity is set to zero.  The flux
+     scales with ponded depth, so the velocity is well defined as depth goes
+     to zero, but absolute errors in the flux (e.g. from the nonlinear
+     tolerance, or from upwinding at wet/dry fronts) are amplified by 1/h.
+     Applications that are sensitive to velocity overshoots in nearly dry
+     cells (e.g. erosion in sediment transport) may want a larger value,
+     e.g. 1.e-2.
 
    KEYS:
 
    - `"water flux`" **DOMAIN-water_flux**
    - `"molar density liquid`" **DOMAIN-molar_density_liquid**
    - `"ponded depth`" **DOMAIN-ponded_depth** Only used on the surface.
+
+   Note that, in the frozen case, the surface flux is computed from the
+   unfrozen ponded depth (ponded depth times unfrozen fraction), so velocity
+   should divide by the unfrozen ponded depth rather than the total ponded
+   depth.  This is not done by default; to do so, set the `"ponded depth
+   key`" to a field holding the unfrozen ponded depth (e.g. a multiplicative
+   evaluator of ponded depth and unfrozen fraction).
 
 */
 
