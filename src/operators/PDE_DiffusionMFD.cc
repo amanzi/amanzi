@@ -1502,10 +1502,15 @@ PDE_DiffusionMFD::UpdateConsistentFaces(CompositeVector& u)
 double
 PDE_DiffusionMFD::ComputeTransmissibility(int f) const
 {
-  WhetStone::MFD3D_Diffusion mfd(mesh_);
-
   auto cells = mesh_->getFaceCells(f);
-  int c = cells[0];
+  return ComputeTransmissibility(f, cells[0]);
+}
+
+
+double
+PDE_DiffusionMFD::ComputeTransmissibility(int f, int c) const
+{
+  WhetStone::MFD3D_Diffusion mfd(mesh_);
 
   if (K_.get()) {
     return mfd.Transmissibility(f, c, (*K_)[c]);
