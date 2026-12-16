@@ -13,7 +13,7 @@ Help()
     echo "  --ats_branch        Which ATS branch should be used when building container? (Default: master)"
     echo "  --ats_src_dir       Where does the ATS repo reside on the current system?"
     echo "                      (Default: \$amanzi_src_dir/src/physics/ats)"
-    echo "  --amanzi_tpls_ver   Which version of the Amanzi TPLs should we build?"
+    echo "  --amanzi_tpls_ver   Which version of the Amanzi TPLs should we build?" 
     echo "  --build_type        Flag to specify opt, relwithdebinfo, or debug builds (Default: opt)"
     echo "  --output_style      Should we use the condensed or plain version of Docker output (Default: condensed)."
     echo "                      Set --output_style='plain' for expanded output"

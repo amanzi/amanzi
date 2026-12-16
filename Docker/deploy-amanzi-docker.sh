@@ -10,7 +10,7 @@ Help()
     echo "  --amanzi_branch     Which Amanzi branch should be used when building container? (Default: master)"
     echo "  --amanzi_src_dir    Where does the Amanzi repo reside on the current system?"
     echo "                      (Default: /ascem/amanzi/repos/amanzi-master)"
-    echo "  --amanzi_tpls_ver   Which version of the Amanzi TPLs should we build? (Default: 0.98.9)"
+    echo "  --amanzi_tpls_ver   Which version of the Amanzi TPLs should we build? (Default: output of get_tpl_version)"
     echo "  --output_style      Should we use the condensed or plain version of Docker output (Default: condensed)."
     echo "                      Set --output_style='plain' for expanded output"
     echo "  --multiarch         Build for both linux/amd64 and linux/arm64 instead of only local system architecture"
