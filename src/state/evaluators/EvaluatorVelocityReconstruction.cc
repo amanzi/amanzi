@@ -27,6 +27,13 @@ EvaluatorVelocityReconstruction::EvaluatorVelocityReconstruction(Teuchos::Parame
 
   molar_dens_key_ = Keys::readKey(plist, domain, "molar density liquid", "molar_density_liquid");
   dependencies_.insert({ molar_dens_key_, tag });
+
+  is_surface_ = plist.get<bool>("is surface", Keys::in(domain, "surface"));
+  min_depth_ = plist.get<double>("minimum ponded depth [m]", 1.e-5);
+  if (is_surface_) {
+    depth_key_ = Keys::readKey(plist, domain, "ponded depth", "ponded_depth");
+    dependencies_.insert({ depth_key_, tag });
+  }
 }
 
 
@@ -46,11 +53,12 @@ EvaluatorVelocityReconstruction::Evaluate_(const State& S,
     *S.Get<CompositeVector>(flux_key_, tag).ViewComponent("face", true);
   const Epetra_MultiVector& nliq_c =
     *S.Get<CompositeVector>(molar_dens_key_, tag).ViewComponent("cell", false);
+  const Epetra_MultiVector* depth_c =
+    is_surface_ ? &*S.Get<CompositeVector>(depth_key_, tag).ViewComponent("cell", false) : nullptr;
 
   Epetra_MultiVector& velocity = *results[0]->ViewComponent("cell", false);
 
   int d(mesh_->getSpaceDimension());
-  AmanziGeometry::Point local_velocity(d);
 
   Teuchos::LAPACK<int, double> lapack;
   Teuchos::SerialDenseMatrix<int, double> matrix(d, d);
@@ -79,7 +87,13 @@ EvaluatorVelocityReconstruction::Evaluate_(const State& S,
     int info;
     lapack.POSV('U', d, 1, matrix.values(), d, rhs.data(), d, &info);
 
-    for (int i = 0; i != d; ++i) velocity[i][c] = rhs[i] / nliq_c[0][c];
+    if (is_surface_) {
+      double h = (*depth_c)[0][c];
+      for (int i = 0; i != d; ++i)
+        velocity[i][c] = h > min_depth_ ? rhs[i] / (nliq_c[0][c] * h) : 0.;
+    } else {
+      for (int i = 0; i != d; ++i) velocity[i][c] = rhs[i] / nliq_c[0][c];
+    }
   }
 }
 
@@ -102,6 +116,13 @@ EvaluatorVelocityReconstruction::EnsureCompatibility_ToDeps_(State& S)
       .SetMesh(mesh_)
       ->AddComponent("cell", AmanziMesh::Entity_kind::CELL, 1)
       ->SetGhosted("true");
+
+    if (is_surface_) {
+      S.Require<CompositeVector, CompositeVectorSpace>(depth_key_, tag)
+        .SetMesh(mesh_)
+        ->AddComponent("cell", AmanziMesh::Entity_kind::CELL, 1)
+        ->SetGhosted("true");
+    }
   }
 }
 
