@@ -48,7 +48,15 @@ Transport_PK::CalculateDispersionTensor_(double t,
   D_.resize(ncells_owned);
   for (int c = 0; c < ncells_owned; c++) D_[c].Init(dim, 1);
 
-  const auto& flowrate = *S_->Get<CompositeVector>(vol_flowrate_key_).ViewComponent("face", true);
+  // Dispersion requires the Darcy velocity. In variable density mode the
+  // transport flux is molar (qm = n_l q), so the reconstructed cell velocity
+  // is divided by the cell molar density. This avoids relying on a separately
+  // maintained volumetric flow rate.
+  const auto& flowrate = *S_->Get<CompositeVector>(flowrate_key_).ViewComponent("face", true);
+  Teuchos::RCP<const Epetra_MultiVector> n_l = Teuchos::null;
+  if (!use_constant_molar_density_) {
+    n_l = S_->Get<CompositeVector>(molar_density_liquid_key_).ViewComponent("cell");
+  }
 
   AmanziGeometry::Point velocity(dim);
   WhetStone::MFD3D_Diffusion mfd3d(mesh_);
@@ -67,6 +75,8 @@ Transport_PK::CalculateDispersionTensor_(double t,
     mfd3d.L2Cell(c, flux, flux, NULL, poly);
 
     for (int k = 0; k < dim; ++k) velocity[k] = poly(k + 1);
+    if (n_l != Teuchos::null) velocity /= (*n_l)[0][c];
+
     D_[c] = mdm_->second[(*mdm_->first)[c]]->mech_dispersion(
       t, xc, velocity, axi_symmetry_[c], water_content[0][c], porosity[0][c]);
   }

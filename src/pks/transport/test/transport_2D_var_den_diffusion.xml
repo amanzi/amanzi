@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<ParameterList name="main">
+  <!-- 
+    Regression test for variable density transport with diffusion
+    
+    Test: 1D steady-state diffusion with linear molar density variation
+    Note: Uses 2D mesh (100x1) for robustness, but solution is 1D
+    
+    Domain: [0, 1] m × [0, 0.01] m (effectively 1D in x-direction)
+    Molar density: n_l(x) = 50000 + 10000*x [mol/m³]
+    Concentration: C(x) = 1000 + 1000*x [mol/m³]
+    Mole fraction: X(x) = C(x)/n_l(x) = (1+x) / [10*(5+x)] [mol/mol]
+    
+    Boundary conditions:
+      x=0: C = 1000 mol/m³, n_l = 50000 mol/m³, X = 0.02 mol/mol
+      x=1: C = 2000 mol/m³, n_l = 60000 mol/m³, X = 0.0333 mol/mol
+  -->
+  
+  <Parameter name="Native Unstructured Input" type="bool" value="true"/>
+  
+  <!-- MESH GENERATION -->
+  <!-- Use 2D mesh with ny=1 for 1D solution (more robust than pure 1D mesh) -->
+  <ParameterList name="mesh">
+    <ParameterList name="generate mesh">
+      <Parameter name="number of cells" type="Array(int)" value="{100, 1}"/>
+      <Parameter name="domain low coordinate" type="Array(double)" value="{0.0, 0.0}"/>
+      <Parameter name="domain high coordinate" type="Array(double)" value="{1.0, 0.01}"/>
+    </ParameterList>
+  </ParameterList>
+  
+  <!-- REGIONS -->
+  <ParameterList name="regions">
+    <ParameterList name="All">
+      <ParameterList name="region: box">
+        <Parameter name="low coordinate" type="Array(double)" value="{0.0, 0.0}"/>
+        <Parameter name="high coordinate" type="Array(double)" value="{1.0, 0.01}"/>
+      </ParameterList>
+    </ParameterList>
+    <ParameterList name="Left">
+      <ParameterList name="region: box">
+        <Parameter name="low coordinate" type="Array(double)" value="{0.0, 0.0}"/>
+        <Parameter name="high coordinate" type="Array(double)" value="{0.0, 0.01}"/>
+      </ParameterList>
+    </ParameterList>
+    <ParameterList name="Right">
+      <ParameterList name="region: box">
+        <Parameter name="low coordinate" type="Array(double)" value="{1.0, 0.0}"/>
+        <Parameter name="high coordinate" type="Array(double)" value="{1.0, 0.01}"/>
+      </ParameterList>
+    </ParameterList>
+  </ParameterList>
+  
+  <!-- CYCLE DRIVER -->
+  <ParameterList name="cycle driver">
+    <ParameterList name="PK tree">
+      <ParameterList name="transport">
+        <Parameter name="PK type" type="string" value="transport implicit"/>
+      </ParameterList>
+    </ParameterList>
+    <Parameter name="component names" type="Array(string)" value="{Tracer}"/>
+  </ParameterList>
+  
+  <!-- SOLVERS -->
+  <ParameterList name="solvers">
+    <ParameterList name="PCG">
+      <Parameter name="iterative method" type="string" value="pcg"/>
+      <ParameterList name="pcg parameters">
+        <Parameter name="maximum number of iterations" type="int" value="400"/>
+        <Parameter name="error tolerance" type="double" value="1e-14"/>
+        <Parameter name="convergence criteria" type="Array(string)" value="{relative rhs, relative residual}"/>
+        <ParameterList name="verbose object">
+          <Parameter name="verbosity level" type="string" value="low"/>
+        </ParameterList>
+      </ParameterList>
+    </ParameterList>
+    
+    <ParameterList name="Dispersion Solver">
+      <Parameter name="iterative method" type="string" value="pcg"/>
+      <ParameterList name="pcg parameters">
+        <Parameter name="maximum number of iterations" type="int" value="1000"/>
+        <Parameter name="error tolerance" type="double" value="1e-14"/>
+        <Parameter name="convergence criteria" type="Array(string)" value="{relative rhs, relative residual}"/>
+        <ParameterList name="verbose object">
+          <Parameter name="verbosity level" type="string" value="high"/>
+        </ParameterList>
+      </ParameterList>
+    </ParameterList>
+  </ParameterList>
+  
+  <!-- PRECONDITIONERS -->
+  <ParameterList name="preconditioners">
+    <ParameterList name="Hypre AMG">
+      <Parameter name="discretization method" type="string" value="optimized mfd"/>
+      <Parameter name="preconditioning method" type="string" value="boomer amg"/>
+      <ParameterList name="boomer amg parameters">
+        <Parameter name="tolerance" type="double" value="0.0"/>
+        <Parameter name="smoother sweeps" type="int" value="3"/>
+        <Parameter name="cycle applications" type="int" value="5"/>
+        <Parameter name="strong threshold" type="double" value="0.5"/>
+      </ParameterList>
+    </ParameterList>
+  </ParameterList>
+  
+  <!-- PKs -->
+  <ParameterList name="PKs">
+    <ParameterList name="transport">
+      <!-- Variable density mode -->
+      <Parameter name="use constant molar density" type="bool" value="false"/>
+      
+      <Parameter name="cfl" type="double" value="1.0"/>
+      <Parameter name="spatial discretization order" type="int" value="1"/>
+      <Parameter name="temporal discretization order" type="int" value="1"/>
+      <Parameter name="solver" type="string" value="Dispersion Solver"/>
+      <Parameter name="preconditioner" type="string" value="Hypre AMG"/>
+      
+      <!-- Time integrator for implicit method -->
+      <ParameterList name="time integrator">
+        <Parameter name="time integration method" type="string" value="BDF1"/>
+        <Parameter name="preconditioner" type="string" value="Hypre AMG"/>
+        <Parameter name="linear solver" type="string" value="PCG"/>
+        <ParameterList name="BDF1">
+          <Parameter name="max preconditioner lag iterations" type="int" value="0"/>
+          <Parameter name="extrapolate initial guess" type="bool" value="false"/>
+          <Parameter name="timestep controller type" type="string" value="standard"/>
+          <ParameterList name="timestep controller standard parameters">
+            <Parameter name="min iterations" type="int" value="5"/>
+            <Parameter name="max iterations" type="int" value="7"/>
+            <Parameter name="timestep increase factor" type="double" value="1.2"/>
+            <Parameter name="timestep reduction factor" type="double" value="0.5"/>
+            <Parameter name="min timestep" type="double" value="1.0e+6"/>
+            <Parameter name="max timestep" type="double" value="1.0e+10"/>
+          </ParameterList>
+          <Parameter name="solver type" type="string" value="nka"/>
+          <ParameterList name="nka parameters">
+            <Parameter name="nonlinear tolerance" type="double" value="1.0e-6"/>
+            <Parameter name="diverged tolerance" type="double" value="1.0e+10"/>
+            <Parameter name="limit iterations" type="int" value="20"/>
+            <Parameter name="max du growth factor" type="double" value="1.0e+5"/>
+            <Parameter name="max error growth factor" type="double" value="1.0e+5"/>
+            <Parameter name="max divergent iterations" type="int" value="3"/>
+          </ParameterList>
+        </ParameterList>
+      </ParameterList>
+      
+      <!-- Material properties -->
+      <ParameterList name="material properties">
+        <ParameterList name="domain">
+          <Parameter name="regions" type="Array(string)" value="{All}"/>
+          <Parameter name="aqueous tortuosity" type="double" value="0.5"/>
+        </ParameterList>
+      </ParameterList>
+      
+      <!-- Molecular diffusion -->
+      <ParameterList name="molecular diffusion">
+        <Parameter name="aqueous names" type="Array(string)" value="{Tracer}"/>
+        <Parameter name="aqueous values" type="Array(double)" value="{1.0e-9}"/>
+      </ParameterList>
+      
+      <!-- Operators -->
+      <ParameterList name="operators">
+        <ParameterList name="diffusion operator">
+          <ParameterList name="matrix">
+            <Parameter name="discretization primary" type="string" value="fv: default"/>
+            <Parameter name="discretization secondary" type="string" value="fv: default"/>
+            <Parameter name="schema" type="Array(string)" value="{cell}"/>
+            <Parameter name="gravity" type="bool" value="false"/>
+          </ParameterList>
+        </ParameterList>
+      </ParameterList>
+      
+      <!-- Boundary conditions -->
+      <ParameterList name="boundary conditions">
+        <ParameterList name="concentration">
+          <ParameterList name="Tracer">
+            <ParameterList name="BC left">
+              <Parameter name="regions" type="Array(string)" value="{Left}"/>
+              <Parameter name="spatial distribution method" type="string" value="none"/>
+              <ParameterList name="boundary concentration">
+                <ParameterList name="function-constant">
+                  <Parameter name="value" type="double" value="1000.0"/>
+                </ParameterList>
+              </ParameterList>
+            </ParameterList>
+            <ParameterList name="BC right">
+              <Parameter name="regions" type="Array(string)" value="{Right}"/>
+              <Parameter name="spatial distribution method" type="string" value="none"/>
+              <ParameterList name="boundary concentration">
+                <ParameterList name="function-constant">
+                  <Parameter name="value" type="double" value="2000.0"/>
+                </ParameterList>
+              </ParameterList>
+            </ParameterList>
+          </ParameterList>
+        </ParameterList>
+      </ParameterList>
+      
+      <!-- Reconstruction -->
+      <ParameterList name="reconstruction">
+        <Parameter name="polynomial order" type="int" value="0"/>
+      </ParameterList>
+      
+      <!-- Verbosity -->
+      <ParameterList name="verbose object">
+        <Parameter name="verbosity level" type="string" value="high"/>
+      </ParameterList>
+    </ParameterList>
+  </ParameterList>
+  
+  <!-- STATE -->
+  <ParameterList name="state">
+    <ParameterList name="evaluators">
+      <!-- Porosity (constant) -->
+      <ParameterList name="porosity">
+        <Parameter name="evaluator type" type="string" value="independent variable"/>
+        <ParameterList name="function">
+          <ParameterList name="All">
+            <Parameter name="region" type="string" value="All"/>
+            <Parameter name="component" type="string" value="cell"/>
+            <ParameterList name="function">
+              <ParameterList name="function-constant">
+                <Parameter name="value" type="double" value="0.3"/>
+              </ParameterList>
+            </ParameterList>
+          </ParameterList>
+        </ParameterList>
+      </ParameterList>
+      
+      <!-- Saturation (fully saturated) -->
+      <ParameterList name="saturation_liquid">
+        <Parameter name="evaluator type" type="string" value="independent variable"/>
+        <ParameterList name="function">
+          <ParameterList name="All">
+            <Parameter name="region" type="string" value="All"/>
+            <Parameter name="component" type="string" value="cell"/>
+            <ParameterList name="function">
+              <ParameterList name="function-constant">
+                <Parameter name="value" type="double" value="1.0"/>
+              </ParameterList>
+            </ParameterList>
+          </ParameterList>
+        </ParameterList>
+      </ParameterList>
+      
+      <!-- Molar density (linear variation: n_l = 50000 + 10000*x) -->
+      <ParameterList name="molar_density_liquid">
+        <Parameter name="evaluator type" type="string" value="independent variable"/>
+        <ParameterList name="function">
+          <ParameterList name="All">
+            <Parameter name="region" type="string" value="All"/>
+            <Parameter name="component" type="string" value="cell"/>
+            <ParameterList name="function">
+              <ParameterList name="function-exprtk">
+                <Parameter name="number of arguments" type="int" value="2"/>
+                <Parameter name="formula" type="string" value="50000.0 + 10000.0*x"/>
+              </ParameterList>
+            </ParameterList>
+          </ParameterList>
+        </ParameterList>
+      </ParameterList>
+      
+      <!-- Darcy flux (zero - pure diffusion test) -->
+      <ParameterList name="volumetric_flow_rate">
+        <Parameter name="evaluator type" type="string" value="independent variable"/>
+        <ParameterList name="function">
+          <ParameterList name="All">
+            <Parameter name="region" type="string" value="All"/>
+            <Parameter name="component" type="string" value="face"/>
+            <ParameterList name="function">
+              <ParameterList name="function-constant">
+                <Parameter name="value" type="double" value="0.0"/>
+              </ParameterList>
+            </ParameterList>
+          </ParameterList>
+        </ParameterList>
+      </ParameterList>
+    </ParameterList>
+    
+    <!-- Initial conditions -->
+    <ParameterList name="initial conditions">
+      <ParameterList name="const_fluid_density">
+        <Parameter name="value" type="double" value="1000.0"/>
+      </ParameterList>
+      <ParameterList name="const_fluid_viscosity">
+        <Parameter name="value" type="double" value="0.001"/>
+      </ParameterList>
+      <ParameterList name="gravity">
+        <Parameter name="value" type="Array(double)" value="{0.0}"/>
+      </ParameterList>
+    </ParameterList>
+  </ParameterList>
+  
+  <!-- OUTPUT -->
+  <ParameterList name="visualization data">
+    <Parameter name="file name base" type="string" value="plot"/>
+    <Parameter name="times start period stop" type="Array(double)" value="{0.0, 1.0e+10, -1}"/>
+  </ParameterList>
+  
+</ParameterList>

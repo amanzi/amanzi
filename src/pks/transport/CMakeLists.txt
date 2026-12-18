@@ -170,6 +170,21 @@ if (BUILD_TESTS AND ENABLE_AmanziPhysicsModule)
                     SOURCE test/Main.cc test/transport_2D_long.cc
                     LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
 
+    add_amanzi_test(transport_2D_var_den transport_2D_var_den
+                    KIND unit
+                    SOURCE test/Main.cc test/transport_2D_var_den.cc
+                    LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
+
+    add_amanzi_test(transport_2D_var_den_diffusion transport_2D_var_den_diffusion
+                    KIND unit
+                    SOURCE test/Main.cc test/transport_2D_var_den_diffusion.cc 
+                    LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
+
+    add_amanzi_test(transport_2D_var_den_advection transport_2D_var_den_advection
+                    KIND unit
+                    SOURCE test/Main.cc test/transport_2D_var_den_advection.cc
+                    LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
+
     add_amanzi_test(transport_2D_source transport_2D_source
                     KIND unit
                     SOURCE test/Main.cc test/transport_2D_source.cc
