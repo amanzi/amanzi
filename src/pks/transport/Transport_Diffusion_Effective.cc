@@ -54,6 +54,13 @@ Transport_PK::CalculateDiffusionTensorEffective_(double mdl,
     n_l = S_->Get<CompositeVector>(molar_density_liquid_key_).ViewComponent("cell");
   }
 
+   /// FIX ME  !!!!
+  // Current behavior
+  // - No dispersion: D_ is empty, so the effective function allocates rank-1 zero tensors and sets the scalar. This case is correct.
+  // - Isotropic dispersion: the effective coefficient overwrites the scalar, so mechanical dispersion is silently dropped.
+  // - Anisotropic dispersion: only (0,0) is replaced and the other dispersion entries stay. The result is an inconsistent mix of the effective diffusion coefficient and part of the dispersion tensor.
+  // - Cells outside every material region are never touched by the effective function. They keep their dispersion value, or zero.
+  
   for (int mb = 0; mb < mat_properties_.size(); mb++) {
     Teuchos::RCP<MaterialProperties> spec = mat_properties_[mb];
 
