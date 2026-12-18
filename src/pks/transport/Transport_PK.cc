@@ -154,7 +154,6 @@ Transport_PK::Transport_PK(const Teuchos::RCP<Teuchos::ParameterList>& glist,
   // domain and primary evaluators
   domain_ = tp_list_->template get<std::string>("domain name", "domain");
 
-  std::cout<<*tp_list_<<"\n";
   // Check for backward compatibility (default is true for backward compatibility)
   use_constant_molar_density_ = tp_list_->get<bool>("use constant molar density", true);
   
