@@ -46,6 +46,14 @@ Transport_PK::CalculateDiffusionTensorEffective_(double mdl,
     for (int c = 0; c < ncells_owned; c++) D_[c].Init(dim, 1);
   }
 
+  // Variable density: storage uses wc = phi*s*n_l, so the diffusion
+  // coefficient must also carry n_l (cf. CalculateDiffusionTensor_).
+  // The cross term div(D X grad n_l) is neglected.
+  Teuchos::RCP<const Epetra_MultiVector> n_l;
+  if (!use_constant_molar_density_) {
+    n_l = S_->Get<CompositeVector>(molar_density_liquid_key_).ViewComponent("cell");
+  }
+
   for (int mb = 0; mb < mat_properties_.size(); mb++) {
     Teuchos::RCP<MaterialProperties> spec = mat_properties_[mb];
 
@@ -56,8 +64,9 @@ Transport_PK::CalculateDiffusionTensorEffective_(double mdl,
 
       for (auto c = block.begin(); c != block.end(); c++) {
         double sl = saturation[0][*c];
+        double nl = (n_l != Teuchos::null) ? (*n_l)[0][*c] : 1.0;
         D_[*c](0, 0) =
-          (mdl * sl * spec->tau[0] + kH * mdg * (1.0 - sl) * spec->tau[1]) * porosity[0][*c];
+          nl * (mdl * sl * spec->tau[0] + kH * mdg * (1.0 - sl) * spec->tau[1]) * porosity[0][*c];
       }
     }
   }
