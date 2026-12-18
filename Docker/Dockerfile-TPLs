@@ -17,7 +17,9 @@ ARG TARGETARCH
 # Set timezone:
 RUN ln -snf /usr/share/zoneinfo/$CONTAINER_TIMEZONE /etc/localtime && echo $CONTAINER_TIMEZONE > /etc/timezone
 
-RUN apt-get -q update -y && apt-get install -y tzdata && \
+RUN apt-get -q update -y && \
+  apt-get upgrade -y && \
+  apt-get install -y tzdata && \
   if [ "$base_image" = "ubuntu" ]; then \
     echo "Installing compilers..." \
     && apt-get -q install -y \
