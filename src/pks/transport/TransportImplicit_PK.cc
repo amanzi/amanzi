@@ -125,7 +125,9 @@ TransportImplicit_PK::Initialize()
   // refresh data BC and source data
   UpdateBoundaryData(t_physics_, t_physics_, 0);
 
-  auto flux = S_->GetPtr<CV_t>(vol_flowrate_key_, Tags::DEFAULT);
+  // advective flux must match the accumulation term: volumetric flux with
+  // wc = phi*s (constant density), molar flux with wc = phi*s*n_l (variable density)
+  auto flux = S_->GetPtr<CV_t>(flowrate_key_, Tags::DEFAULT);
   op_adv_->Setup(*flux);
   op_adv_->UpdateMatrices(flux.ptr());
 
@@ -236,7 +238,7 @@ TransportImplicit_PK::AdvanceStepLO_(double t_old, double t_new, int* tot_itrs)
     Epetra_MultiVector& rhs_cell = *rhs.ViewComponent("cell");
 
     // apply boundary conditions
-    op_adv_->UpdateMatrices(S_->GetPtr<CV_t>(vol_flowrate_key_, Tags::DEFAULT).ptr());
+    op_adv_->UpdateMatrices(S_->GetPtr<CV_t>(flowrate_key_, Tags::DEFAULT).ptr());
     op_adv_->ApplyBCs(true, true, true);
 
     if (assumptions_.use_dispersion) {
@@ -335,8 +337,8 @@ TransportImplicit_PK::UpdateLinearSystem(double t_old, double t_new, int compone
 
   UpdateBoundaryData(t_old, t_new, component);
 
-  op_adv_->Setup(S_->Get<CV_t>(vol_flowrate_key_, Tags::DEFAULT));
-  op_adv_->UpdateMatrices(S_->GetPtr<CV_t>(vol_flowrate_key_, Tags::DEFAULT).ptr());
+  op_adv_->Setup(S_->Get<CV_t>(flowrate_key_, Tags::DEFAULT));
+  op_adv_->UpdateMatrices(S_->GetPtr<CV_t>(flowrate_key_, Tags::DEFAULT).ptr());
   op_adv_->ApplyBCs(true, true, true);
 
   if (assumptions_.use_dispersion) {

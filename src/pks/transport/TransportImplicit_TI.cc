@@ -84,7 +84,8 @@ TransportImplicit_PK::UpdatePreconditioner(double tp, Teuchos::RCP<const TreeVec
 
   op_acc_->AddAccumulationTerm(wc, dtp, "cell");
 
-  op_adv_->UpdateMatrices(S_->GetPtr<CompositeVector>(vol_flowrate_key_, Tags::DEFAULT).ptr());
+  // same flux as in the residual (MUSCL uses flowrate_key_)
+  op_adv_->UpdateMatrices(S_->GetPtr<CompositeVector>(flowrate_key_, Tags::DEFAULT).ptr());
   op_adv_->ApplyBCs(true, true, true);
 
   if (assumptions_.use_dispersion) {
