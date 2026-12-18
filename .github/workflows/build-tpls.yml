@@ -6,8 +6,17 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'config/Superbuild/**'
+      - 'config/SuperBuild/**'
       - 'tools/**'
+      - 'Docker/Dockerfile-TPLs'
+      - '.github/workflows/build-tpls.yml'
+
+# set env variables - use a throwaway tag for any branch that would build
+# TPLs but not replace the 'working' image (e.g., pushes to branches other
+# than master). Also move the OS version tag out to env variable.
+env: 
+  TAG_SUFFIX: ${{ (github.event_name == 'push' && github.ref_name != 'master') && '-test' || '' }}
+  UBUNTU_VER: noble
 
 jobs:
   build-tpl-image:
@@ -15,7 +24,7 @@ jobs:
       # Let each architecture finish so both upload logs on failure
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, ubuntu-24.04-arm ]
+        os: [ ubuntu-24.04, ubuntu-24.04-arm ]
     runs-on: ${{matrix.os}}
     steps:
     - name: Check out the Amanzi repo
@@ -53,7 +62,7 @@ jobs:
         context: .
         file: ./Docker/Dockerfile-TPLs
         push: true
-        tags: ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-${{env.ARCH}}-mpich-ubuntu-jammy
+        tags: ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-${{env.ARCH}}-mpich-ubuntu-${{ env.UBUNTU_VER }}${{ env.TAG_SUFFIX }}
         build-args: |
           amanzi_branch=${{env.AMANZI_BRANCH}}
           mpi_flavor=mpich
@@ -79,7 +88,7 @@ jobs:
         path: tpl-logs
 
   fix-manifest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-tpl-image
     if: success()
     steps:
@@ -100,6 +109,6 @@ jobs:
       - name: Create multi-arch manifest
         run: |
           docker buildx imagetools create \
-            -t ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-mpich-ubuntu-jammy \
-            ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-amd64-mpich-ubuntu-jammy \
-            ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-arm64-mpich-ubuntu-jammy
+            -t ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-mpich-ubuntu-${{ env.UBUNTU_VER }}${{ env.TAG_SUFFIX }} \
+            ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-amd64-mpich-ubuntu-${{ env.UBUNTU_VER }}${{ env.TAG_SUFFIX }} \
+            ${{secrets.DOCKERHUB_USERNAME}}/amanzi-tpls:${{env.AMANZI_TPLS_VER}}-arm64-mpich-ubuntu-${{ env.UBUNTU_VER }}${{ env.TAG_SUFFIX }}

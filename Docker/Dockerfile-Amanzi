@@ -1,6 +1,8 @@
 ARG amanzi_tpls_ver=latest
 ARG mpi_flavor=mpich
-FROM metsi/amanzi-tpls:${amanzi_tpls_ver}-${mpi_flavor}
+ARG ubuntu_ver=noble
+
+FROM metsi/amanzi-tpls:${amanzi_tpls_ver}-${mpi_flavor}-ubuntu-${ubuntu_ver}
 LABEL Description="Amanzi: Build and install Amanzi in a Docker image."
 
 # Switch to amanzi_user
