@@ -1052,12 +1052,13 @@ Transport_PK::CommitStep(double t_old, double t_new, const Tag& tag)
     S_->GetEvaluator(tcc_key_).Update(*S_, passwd_);
   }
 
+  // DOUBLE CHECK FOR IMPLICIT PK
   // Water content at the end of the accepted step becomes the old value of the
   // next step. The implicit PK relies on this (wc = phi*s*n_l may change in time);
   // the explicit PK repeats the same copy at the start of AdvanceStep. Doing it
   // here, not in AdvanceStep, keeps prev_wc correct when a failed step is retried.
-  S_->GetEvaluator(wc_key_).Update(*S_, "transport");
-  S_->GetW<CV_t>(prev_wc_key_, Tags::DEFAULT, passwd_) = S_->Get<CV_t>(wc_key_, Tags::DEFAULT);
+  // S_->GetEvaluator(wc_key_).Update(*S_, "transport");
+  // S_->GetW<CV_t>(prev_wc_key_, Tags::DEFAULT, passwd_) = S_->Get<CV_t>(wc_key_, Tags::DEFAULT);
 }
 
 
