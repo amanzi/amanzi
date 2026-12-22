@@ -28,6 +28,7 @@
 #include "errors.hh"
 #include "Explicit_TI_RK.hh"
 #include "Mesh.hh"
+#include "MeshAlgorithms.hh"
 #include "PDE_Diffusion.hh"
 #include "PK_DomainFunctionFactory.hh"
 #include "PK_Utils.hh"
@@ -84,7 +85,7 @@ TransportExplicit_PK::AdvanceSecondOrderUpwindRK2(double dt_cycle)
   Epetra_Vector f_component(cmap_wghost);
 
   // distribute old vector of concentrations
-  S_->Get<CompositeVector>(tcc_key_).ScatterMasterToGhosted("cell");
+  S_->Get<CompositeVector>(tcc_primary_key_).ScatterMasterToGhosted("cell");
   Epetra_MultiVector& tcc_prev = *tcc->ViewComponent("cell", true);
   Epetra_MultiVector& tcc_next = *tcc_tmp->ViewComponent("cell", true);
 
@@ -146,7 +147,7 @@ TransportExplicit_PK::AdvanceSecondOrderUpwindRKn(double dt_cycle)
 {
   dt_ = dt_cycle; // overwrite the maximum stable transport step
 
-  S_->Get<CompositeVector>(tcc_key_).ScatterMasterToGhosted("cell");
+  S_->Get<CompositeVector>(tcc_primary_key_).ScatterMasterToGhosted("cell");
 
   CompositeVectorSpace cvs;
   cvs.SetMesh(mesh_)->SetGhosted(true)->SetComponent("cell", AmanziMesh::Entity_kind::CELL, 1);
@@ -189,7 +190,7 @@ TransportExplicit_PK::AdvanceStep(double t_old, double t_new, bool reinit)
   double dt_MPC = t_new - t_old;
 
   // We use original tcc and make a copy of it later if needed.
-  tcc = S_->GetPtrW<CV_t>(tcc_key_, Tags::DEFAULT, passwd_);
+  tcc = S_->GetPtrW<CV_t>(tcc_primary_key_, Tags::DEFAULT, passwd_);
   Epetra_MultiVector& tcc_prev = *tcc->ViewComponent("cell");
 
   auto wc = S_->GetW<CV_t>(wc_key_, Tags::DEFAULT, wc_key_).ViewComponent("cell");
@@ -230,6 +231,23 @@ TransportExplicit_PK::AdvanceStep(double t_old, double t_new, bool reinit)
     for (int i = 0; i < bcs_.size(); i++) {
       bcs_[i]->Compute(time, time);
       bcs_[i]->ComputeSubmodel(mesh_, tcc);
+      
+      // For variable density mode, convert BC from [mol/m^3] to [mol/mol]
+      if (!use_constant_molar_density_) {
+        const auto& molar_density = *S_->Get<CompositeVector>(molar_density_liquid_key_).ViewComponent("cell");
+        
+        for (auto& it : *bcs_[i]) {
+          int f = it.first;
+          // Get the adjacent cell for this boundary face
+          int c = AmanziMesh::getFaceOnBoundaryInternalCell(*mesh_, f);
+          double n_l = molar_density[0][c];
+          
+          // Convert: C_frac [mol/mol] = C_conc [mol/m^3] / n_l [mol/m^3]
+          for (auto& val : it.second) {
+            val /= n_l;
+          }
+        }
+      }
     }
 
     double dt_try = dt_MPC - dt_sum;
@@ -356,8 +374,8 @@ TransportExplicit_PK::AdvanceDonorUpwind(double dt_cycle)
     for (int i = 0; i < num_advect; i++) tcc_next[i][c] = tcc_prev[i][c] * vol_wc;
   }
 
-  auto flowrate = *S_->Get<CompositeVector>(vol_flowrate_key_).ViewComponent("face", true);
-  const auto& flux_map = S_->Get<CompositeVector>(vol_flowrate_key_).Map().Map("face", true);
+  auto flowrate = *S_->Get<CompositeVector>(flowrate_key_).ViewComponent("face", true);
+  const auto& flux_map = S_->Get<CompositeVector>(flowrate_key_).Map().Map("face", true);
 
   // advance all components at once
   for (int f = 0; f < nfaces_wghost; f++) { // loop over master and slave faces
@@ -574,7 +592,7 @@ TransportExplicit_PK::AdvanceDonorUpwindManifold(double dt_cycle)
 void
 TransportExplicit_PK::DudtOld_(double t, const Epetra_Vector& component, Epetra_Vector& f_component)
 {
-  auto flowrate = S_->Get<CompositeVector>(vol_flowrate_key_).ViewComponent("face", true);
+  auto flowrate = S_->Get<CompositeVector>(flowrate_key_).ViewComponent("face", true);
 
   // transport routines need an RCP pointer
   Teuchos::RCP<const Epetra_Vector> component_rcp(&component, false);

@@ -13,6 +13,7 @@
 */
 
 #include <algorithm>
+#include <limits>
 #include <vector>
 
 #include "Epetra_Vector.h"
@@ -31,13 +32,19 @@ using CV_t = CompositeVector;
 
 /* *******************************************************************
 * Calculates extrema of specified solutes and print them.
+*
+* Constant density: tcc_next is concentration [mol/m^3], flowrate is
+*   volumetric [m^3/s], wc = phi*s [-].
+* Variable density: tcc_next is mole fraction [mol/mol], flowrate is
+*   molar [mol/s], wc = phi*s*n_l [mol/m^3].
+* In both cases flowrate*tcc_next is [mol/s] and wc*tcc_next*vol is [mol].
 ******************************************************************* */
 void
 Transport_PK::VV_PrintSoluteExtrema(const Epetra_MultiVector& tcc_next,
                                     double dT_MPC,
                                     const std::string& mesh_id)
 {
-  const auto& flowrate = *S_->Get<CV_t>(vol_flowrate_key_).ViewComponent("face", true);
+  const auto& flowrate = *S_->Get<CV_t>(flowrate_key_).ViewComponent("face", true);
   const auto& wc = *S_->Get<CV_t>(wc_key_).ViewComponent("cell");
 
   int num_components = tcc_next.NumVectors();
@@ -45,6 +52,21 @@ Transport_PK::VV_PrintSoluteExtrema(const Epetra_MultiVector& tcc_next,
 
   tcc_next.MinValue(tccmin_vec.data());
   tcc_next.MaxValue(tccmax_vec.data());
+
+  // variable density: also report concentration C = X * n_l
+  std::vector<double> concmin_vec(num_components, 0.0), concmax_vec(num_components, 0.0);
+  if (!use_constant_molar_density_) {
+    const auto& n_l = *S_->Get<CV_t>(molar_density_liquid_key_).ViewComponent("cell");
+    for (int i = 0; i < num_components; i++) {
+      concmin_vec[i] = std::numeric_limits<double>::max();
+      concmax_vec[i] = std::numeric_limits<double>::lowest();
+      for (int c = 0; c < ncells_owned; c++) {
+        double conc = tcc_next[i][c] * n_l[0][c];
+        concmin_vec[i] = std::min(concmin_vec[i], conc);
+        concmax_vec[i] = std::max(concmax_vec[i], conc);
+      }
+    }
+  }
 
   for (int n = 0; n < runtime_solutes_.size(); n++) {
     int i = FindComponentNumber(runtime_solutes_[n]);
@@ -75,13 +97,24 @@ Transport_PK::VV_PrintSoluteExtrema(const Epetra_MultiVector& tcc_next,
         }
       }
     }
-    solute_flux *= units_.concentration_factor();
+    // unit conversion applies only to concentration; mole fractions are dimensionless
+    if (use_constant_molar_density_) solute_flux *= units_.concentration_factor();
 
     double tmp = solute_flux;
     mesh_->getComm()->SumAll(&tmp, &solute_flux, 1);
 
-    *vo_->os() << runtime_solutes_[n] << mesh_id << ": min=" << units_.OutputConcentration(tccmin)
-               << " max=" << units_.OutputConcentration(tccmax);
+    if (use_constant_molar_density_) {
+      *vo_->os() << runtime_solutes_[n] << mesh_id << ": min=" << units_.OutputConcentration(tccmin)
+                 << " max=" << units_.OutputConcentration(tccmax);
+    } else {
+      double concmin, concmax;
+      tcc_next.Comm().MinAll(&(concmin_vec[i]), &concmin, 1);
+      tcc_next.Comm().MaxAll(&(concmax_vec[i]), &concmax, 1);
+
+      // n_l is stored in SI units, so C = X * n_l is in mol/m^3 regardless of output units
+      *vo_->os() << runtime_solutes_[n] << mesh_id << ": X min=" << tccmin << " max=" << tccmax
+                 << " mol/mol, C min=" << concmin << " max=" << concmax << " mol/m^3";
+    }
     if (flag) *vo_->os() << ", flux=" << solute_flux << " mol/s";
 
     // old capability
@@ -91,7 +124,7 @@ Transport_PK::VV_PrintSoluteExtrema(const Epetra_MultiVector& tcc_next,
       double vol = mesh_->getCellVolume(c);
       mass_solute += wc[0][c] * tcc_next[i][c] * vol;
     }
-    mass_solute *= units_.concentration_factor();
+    if (use_constant_molar_density_) mass_solute *= units_.concentration_factor();
 
     double tmp1 = mass_solute, tmp2 = mass_solutes_exact_[i], mass_exact;
     mesh_->getComm()->SumAll(&tmp1, &mass_solute, 1);
@@ -137,7 +170,8 @@ Transport_PK::VV_PrintLimiterStatistics()
 void
 Transport_PK::VV_CheckInfluxBC() const
 {
-  const auto& flowrate = *S_->Get<CV_t>(vol_flowrate_key_).ViewComponent("face", true);
+  // advective flux used by transport (volumetric or molar); only its sign matters
+  const auto& flowrate = *S_->Get<CV_t>(flowrate_key_).ViewComponent("face", true);
 
   int number_components = tcc->ViewComponent("cell")->NumVectors();
   std::vector<int> influx_face(nfaces_wghost);
@@ -247,11 +281,13 @@ Transport_PK::VV_CheckTracerBounds(Epetra_MultiVector& tracer,
 /* ******************************************************************
 * Calculate change of tracer volume per second due to boundary flux.
 * This is the simplified version (lipnikov@lanl.gov).
+* Variable density: BC values are already converted to mole fractions,
+* so the molar flow rate is used and the result is in [mol/s].
 ****************************************************************** */
 double
 Transport_PK::VV_SoluteVolumeChangePerSecond(int idx_tracer)
 {
-  const auto& flowrate = *S_->Get<CV_t>(vol_flowrate_key_).ViewComponent("face", true);
+  const auto& flowrate = *S_->Get<CV_t>(flowrate_key_).ViewComponent("face", true);
 
   double volume = 0.0;
 
