@@ -59,6 +59,7 @@ Amanzi_PK::Amanzi_PK(Teuchos::ParameterList& pk_tree,
   : PK(pk_tree, glist, S, soln),
     Chemistry_PK(pk_tree, glist, S, soln),
     chem_(NULL),
+    use_mole_fraction_(false),
     dt_global_(0.0),
     glist_(glist)
 {}
@@ -71,6 +72,12 @@ Amanzi_PK::parseParameterList()
 
   // obtain key of fields
   tcc_key_ = Keys::getKey(domain_, "total_component_concentration");
+
+  // key_ is the primary concentration field set by the MPC via "primary variable key suffix":
+  // either total_component_concentration (constant density) or a mole fraction (variable density).
+  // The latter is converted to concentration using the molar density of liquid.
+  use_mole_fraction_ = (key_ != tcc_key_);
+  molar_density_key_ = Keys::getKey(domain_, "molar_density_liquid");
   poro_key_ = plist_->get<std::string>("porosity key", Keys::getKey(domain_, "porosity"));
   saturation_key_ =
     plist_->get<std::string>("saturation key", Keys::getKey(domain_, "saturation_liquid"));
@@ -176,11 +183,21 @@ Amanzi_PK::Setup()
 
   // require transport fields
   std::vector<std::string>::const_iterator it;
-  S_->Require<CV_t, CVS_t>(tcc_key_, tag_next_, passwd_, aqueous_comp_names_)
+  S_->Require<CV_t, CVS_t>(key_, tag_next_, passwd_, aqueous_comp_names_)
     .SetMesh(mesh_)
     ->SetGhosted(true)
     ->SetComponent("cell", AmanziMesh::Entity_kind::CELL, number_aqueous_components_);
-  requireEvaluatorAtNext(tcc_key_, tcc_tag_next_, *S_, passwd_);
+  requireEvaluatorAtNext(key_, tcc_tag_next_, *S_, passwd_);
+
+  if (use_mole_fraction_) {
+    if (!S_->HasRecord(molar_density_key_)) {
+      S_->Require<CV_t, CVS_t>(molar_density_key_, Tags::DEFAULT, molar_density_key_)
+        .SetMesh(mesh_)
+        ->SetGhosted(true)
+        ->SetComponent("cell", AmanziMesh::Entity_kind::CELL, 1);
+    }
+    S_->RequireEvaluator(molar_density_key_, Tags::DEFAULT);
+  }
 
   // require minerals
   if (number_mineral_components_ > 0) {
@@ -316,8 +333,8 @@ Amanzi_PK::Initialize()
 
   // Aqueous species
   if (number_aqueous_components_ > 0) {
-    if (!S_->GetRecordW(tcc_key_, passwd_).initialized()) {
-      InitializeCVField(S_, *vo_, tcc_key_, tag_next_, passwd_, 0.0);
+    if (!S_->GetRecordW(key_, passwd_).initialized()) {
+      InitializeCVField(S_, *vo_, key_, tag_next_, passwd_, 0.0);
     }
 
     InitializeCVField(S_, *vo_, primary_activity_coeff_key_, tag_next_, passwd_, 1.0);
@@ -360,7 +377,7 @@ Amanzi_PK::Initialize()
   // miscaleneous controls
   initial_conditions_time_ = plist_->get<double>("initial conditions time", S_->get_time());
 
-  auto tcc = S_->GetPtrW<CV_t>(tcc_key_, tcc_tag_next_, passwd_)->ViewComponent("cell", true);
+  auto tcc = S_->GetPtrW<CV_t>(key_, tcc_tag_next_, passwd_)->ViewComponent("cell", true);
 
   XMLParameters();
 
@@ -411,7 +428,8 @@ Amanzi_PK::Initialize()
   std::string internal_msg;
   std::vector<double> values(nprimary);
 
-  const auto& iclist = glist_->sublist("state").sublist("initial conditions").sublist(tcc_key_);
+  auto& ic_state = glist_->sublist("state").sublist("initial conditions");
+  const auto& iclist = ic_state.isSublist(key_) ? ic_state.sublist(key_) : ic_state.sublist(tcc_key_);
   std::vector<std::string> constraints;
   if (iclist.isParameter("names")) {
     constraints = iclist.get<Teuchos::Array<std::string>>("names").toVector();
@@ -426,7 +444,7 @@ Amanzi_PK::Initialize()
   vo_->Write(Teuchos::VERB_HIGH, "Initial speciation calculations in cell 0...\n");
 
   if (ncells_owned_ > 0) {
-    for (int i = 0; i < nprimary; ++i) values[i] = (*tcc)[i][0];
+    for (int i = 0; i < nprimary; ++i) values[i] = (*tcc)[i][0] * tccFactor_(0);
     chem_->EnforceConstraint(&beaker_state_, beaker_parameters_, constraints, values);
 
     vo_->Write(Teuchos::VERB_HIGH, "\nTest solution of initial conditions in cell 0:\n");
@@ -448,7 +466,7 @@ Amanzi_PK::Initialize()
       CopyCellStateToBeakerState(c);
 
       try {
-        for (int i = 0; i < nprimary; ++i) values[i] = (*tcc)[i][c];
+        for (int i = 0; i < nprimary; ++i) values[i] = (*tcc)[i][c] * tccFactor_(c);
         chem_->EnforceConstraint(&beaker_state_, beaker_parameters_, constraints, values);
         CopyBeakerStructuresToCellState(c);
       } catch (Exceptions::Amanzi_exception& geochem_err) {
@@ -680,7 +698,7 @@ void
 Amanzi_PK::CopyCellStateToBeakerState(int c)
 {
   for (unsigned int i = 0; i < number_aqueous_components_; i++) {
-    beaker_state_.total.at(i) = (*bf_.tcc_old)[i][c];
+    beaker_state_.total.at(i) = (*bf_.tcc_old)[i][c] * tccFactor_(c);
   }
 
   for (int i = 0; i < number_aqueous_components_; ++i) {
@@ -766,7 +784,7 @@ void
 Amanzi_PK::CopyBeakerStructuresToCellState(int c)
 {
   for (unsigned int i = 0; i < number_aqueous_components_; ++i) {
-    (*bf_.tcc_new)[i][c] = std::max(beaker_state_.total.at(i), TCC_MIN_VALUE);
+    (*bf_.tcc_new)[i][c] = std::max(beaker_state_.total.at(i), TCC_MIN_VALUE) / tccFactor_(c);
   }
 
   for (int i = 0; i < number_aqueous_components_; ++i) {
@@ -837,6 +855,16 @@ Amanzi_PK::CopyBeakerStructuresToCellState(int c)
 
 
 /* ******************************************************************
+* Update fields used for conversion of the primary field to tcc.
+******************************************************************* */
+void
+Amanzi_PK::updateSubstate(const Tag& water_tag)
+{
+  if (use_mole_fraction_) S_->GetEvaluator(molar_density_key_).Update(*S_, name_);
+}
+
+
+/* ******************************************************************
 * Perform chemistry in a single cell.
 ******************************************************************* */
 int
@@ -882,8 +910,13 @@ Amanzi_PK::InitializeBeakerFields_()
 
   bf_.prev_saturation = S_->Get<CV_t>(prev_saturation_key_).ViewComponent("cell");
 
-  bf_.tcc_old = S_->Get<CV_t>(tcc_key_, tcc_tag_current_).ViewComponent("cell");
-  bf_.tcc_new = S_->GetW<CV_t>(tcc_key_, tcc_tag_next_, passwd_).ViewComponent("cell");
+  bf_.tcc_old = S_->Get<CV_t>(key_, tcc_tag_current_).ViewComponent("cell");
+  bf_.tcc_new = S_->GetW<CV_t>(key_, tcc_tag_next_, passwd_).ViewComponent("cell");
+
+  if (use_mole_fraction_) {
+    S_->GetEvaluator(molar_density_key_).Update(*S_, name_);
+    bf_.molar_density = S_->Get<CV_t>(molar_density_key_).ViewComponent("cell");
+  }
 
   bf_.free_ion = S_->GetW<CV_t>(free_ion_species_key_, tag, passwd_).ViewComponent("cell");
   bf_.activity = S_->GetW<CV_t>(primary_activity_coeff_key_, tag, passwd_).ViewComponent("cell");

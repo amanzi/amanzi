@@ -53,8 +53,30 @@ ReactiveTransportMatrixFracture_PK::ReactiveTransportMatrixFracture_PK(
 
   // tell each chemistry pk it is operator split, which means it will use TCC next
   // instead of current.  Also tell it to use Amanzi generic passwd
+  // -- collect density models of transport PKs in each domain; lists are used since
+  //    PKs may not have parsed them yet
+  auto pks_list = Teuchos::sublist(global_list_, "PKs");
+  std::map<Key, bool> constant_density;
+  auto collect = [&](auto& mpc) {
+    for (const auto& pk : *mpc) {
+      if (Teuchos::rcp_dynamic_cast<Transport::Transport_PK>(pk) == Teuchos::null) continue;
+      auto tlist = Teuchos::sublist(pks_list, pk->name());
+      constant_density[tlist->template get<std::string>("domain name", "domain")] =
+        tlist->template get<bool>("use constant molar density", true);
+    }
+  };
+  auto tmpc0 = Teuchos::rcp_dynamic_cast<PK_MPCWeak>(sub_pks_[coupled_transport_id_]);
+  auto tmpc1 = Teuchos::rcp_dynamic_cast<PK_MPCStrong<PK_BDF>>(sub_pks_[coupled_transport_id_]);
+  if (tmpc0 != Teuchos::null) collect(tmpc0);
+  if (tmpc1 != Teuchos::null) collect(tmpc1);
+
   for (const auto& chem_pk : *coupled_chemistry_pk_) {
     auto chem_pk_plist = Teuchos::sublist(Teuchos::sublist(global_list_, "PKs"), chem_pk->name());
+    auto it = constant_density.find(chem_pk_plist->get<std::string>("domain name", "domain"));
+    if (it != constant_density.end() && !it->second) {
+      chem_pk_plist->set<std::string>("primary variable key suffix",
+                                      "total_component_mole_fraction");
+    }
     chem_pk_plist->set("concentration tag current", Tags::COPY.get());
     chem_pk_plist->set("concentration tag next", Tags::COPY.get());
     chem_pk_plist->set("primary variable password", "state");

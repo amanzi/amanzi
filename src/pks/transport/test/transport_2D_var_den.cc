@@ -20,7 +20,6 @@
 #include "UnitTest++.h"
 
 // Amanzi
-#include "GMVMesh.hh"
 #include "MeshFactory.hh"
 #include "MeshAudit.hh"
 #include "State.hh"
@@ -51,14 +50,13 @@ TEST(ADVANCE_WITH_2D_MESH)
 
   /* create a mesh framework */
   ParameterList region_list = plist->get<Teuchos::ParameterList>("regions");
-  Teuchos::RCP<Amanzi::AmanziGeometry::GeometricModel> gm =
-    Teuchos::rcp(new Amanzi::AmanziGeometry::GeometricModel(2, region_list, *comm));
+  auto gm = Teuchos::rcp(new Amanzi::AmanziGeometry::GeometricModel(2, region_list, *comm));
 
   MeshFactory meshfactory(comm, gm);
   meshfactory.set_preference(Preference({ Framework::MSTK }));
   RCP<const Mesh> mesh = meshfactory.create("test/rect2D_50x50_ss.exo");
 
-  /* create a simple state and populate it */
+  // create a simple state and populate it
   Amanzi::VerboseObject::global_hide_line_prefix = false;
 
   std::vector<std::string> component_names;
@@ -80,44 +78,37 @@ TEST(ADVANCE_WITH_2D_MESH)
   S->set_time(0.0);
   S->set_intermediate_time(0.0);
 
-  /* modify the default state for the problem at hand */
+  // modify the default state for the problem at hand
   std::string passwd("state");
   auto& flux = *S->GetW<CompositeVector>("molar_flow_rate", "molar_flow_rate").ViewComponent("face");
   auto& den_c = *S->GetW<CompositeVector>("molar_density_liquid", "molar_density_liquid").ViewComponent("cell");
 
   AmanziGeometry::Point velocity(1.0, 0.5);
-  int nfaces_owned =
-    mesh->getNumEntities(AmanziMesh::Entity_kind::FACE, AmanziMesh::Parallel_kind::OWNED);
-  int ncells_owned =
-    mesh->getNumEntities(AmanziMesh::Entity_kind::CELL, AmanziMesh::Parallel_kind::OWNED);
+  int nfaces_owned = mesh->getNumEntities(Entity_kind::FACE, AmanziMesh::Parallel_kind::OWNED);
+  int ncells_owned = mesh->getNumEntities(Entity_kind::CELL, AmanziMesh::Parallel_kind::OWNED);
   
   for (int f = 0; f < nfaces_owned; f++) {
     const AmanziGeometry::Point& normal = mesh->getFaceNormal(f);
     auto cells = mesh->getFaceCells(f);    
-    int ncells = cells.size();
     double face_value = 0.0;
     int count = 0;
-    for (int n = 0; n < ncells; n++) {
+    for (int n = 0; n < cells.size(); n++) {
       if (cells[n] < ncells_owned) {
         count++;
         face_value += den_c[0][cells[n]];
       }
     }
     double den_mean = face_value / count;
-
     flux[0][f] = den_mean * velocity * normal;
-    
   }
 
-  /* initialize a transport process kernel */
+  // initialize a transport process kernel
   TPK.Initialize();
 
   WriteStateStatistics(*S, *vo);
 
-  /* advance the transport state */
+  // advance the transport state
   double t_old(0.0), t_new(0.0), dt;
-  auto tcc =
-    S->GetW<CompositeVector>("total_component_mole_frac", passwd).ViewComponent("cell");
 
   bool flag = true;
   while (t_new < 0.25) {
@@ -128,20 +119,11 @@ TEST(ADVANCE_WITH_2D_MESH)
     TPK.CommitStep(t_old, t_new, Tags::DEFAULT);
 
     t_old = t_new;
-
-    if (t_new > 0.2 && flag) {
-      flag = false;
-      if (TPK.MyPID == 0) {
-        GMV::open_data_file(*mesh, (std::string) "transport.gmv");
-        GMV::start_data();
-        GMV::write_cell_data(*tcc, 0, "Component_0");
-        GMV::close_data_file();
-      }
-      break;
-    }
   }
 
   WriteStateStatistics(*S, *vo);
   
+  auto tcc =
+    S->GetW<CompositeVector>("total_component_mole_fraction", passwd).ViewComponent("cell");
   TPK.VV_CheckTracerBounds(*tcc, 0, 0.0, 1.0, Transport::TRANSPORT_LIMITER_TOLERANCE);
 }

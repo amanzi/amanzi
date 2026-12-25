@@ -37,6 +37,7 @@ struct BeakerFields {
 
   Teuchos::RCP<Epetra_MultiVector> cation_exchange_capacity, ion_exchange_ref_cation_conc;
 
+  Teuchos::RCP<const Epetra_MultiVector> molar_density; // used if primary field is mole fraction
   Teuchos::RCP<const Epetra_MultiVector> tcc_old;
   Teuchos::RCP<Epetra_MultiVector> tcc_new;
 };

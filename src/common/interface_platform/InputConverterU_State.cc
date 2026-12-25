@@ -636,6 +636,7 @@ InputConverterU::TranslateState_()
 
       node = GetUniqueElementByTagsString_(inode, "liquid_phase, solute_component", flag);
       if (flag && ncomp_all > 0) {
+        std::string field_name("total_component_concentration");
         std::vector<double> vals(ncomp_l, 0.0);
 
         DOMNodeList* children2 = node->getChildNodes();
@@ -652,9 +653,15 @@ InputConverterU::TranslateState_()
             vals[m] =
               ConvertUnits_(GetAttributeValueS_(jnode, "value"), unit, solute_molar_mass_[text]);
           }
+          else if (strcmp(tagname, "uniform_mole_frac") == 0) {
+            std::string text = GetAttributeValueS_(jnode, "name");
+            int m = GetPosition_(phases_[LIQUID].dissolved, text);
+            vals[m] = GetAttributeValueD_(jnode, "value", TYPE_NUMERICAL, 0.0, 1.0);
+            field_name = "total_component_mole_fraction";
+          }
         }
 
-        Teuchos::ParameterList& tcc_ic = out_ic.sublist("total_component_concentration");
+        Teuchos::ParameterList& tcc_ic = out_ic.sublist(field_name);
         Teuchos::ParameterList& dof_list =
           tcc_ic.sublist("function")
             .sublist(reg_str)
@@ -906,6 +913,7 @@ InputConverterU::TranslateState_()
 
       node = GetUniqueElementByTagsString_(inode, "liquid_phase, solute_component", flag);
       if (flag && ncomp_l > 0) {
+        std::string field_name("total_component_concentration");
         std::vector<double> vals(ncomp_l, 0.0);
 
         DOMNodeList* children2 = node->getChildNodes();
@@ -922,9 +930,15 @@ InputConverterU::TranslateState_()
             vals[m] =
               ConvertUnits_(GetAttributeValueS_(jnode, "value"), unit, solute_molar_mass_[text]);
           }
+          else if (strcmp(tagname, "uniform_mole_frac") == 0) {
+            std::string text = GetAttributeValueS_(jnode, "name");
+            int m = GetPosition_(phases_[LIQUID].dissolved, text);
+            vals[m] = GetAttributeValueD_(jnode, "value", TYPE_NUMERICAL, 0.0, 1.0);
+            field_name = "total_component_mole_fraction";
+          }
         }
 
-        Teuchos::ParameterList& tcc_ic = out_ic.sublist("fracture-total_component_concentration");
+        Teuchos::ParameterList& tcc_ic = out_ic.sublist("fracture-" + field_name);
         Teuchos::ParameterList& dof_list =
           tcc_ic.sublist("function")
             .sublist(reg_str)

@@ -322,6 +322,8 @@ InputConverterU::TranslateTransport_(const std::string& domain)
       .set<bool>("flow and transport in fractures", true);
   }
 
+  out_list.set<bool>("use constant molar density", !eos_iapws95_);
+
   out_list.sublist("verbose object") = verb_list_.sublist("verbose object");
 
   // merging sublist

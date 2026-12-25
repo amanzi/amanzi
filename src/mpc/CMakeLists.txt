@@ -129,6 +129,12 @@ if (BUILD_TESTS)
                     SOURCE    test/Main.cc test/mpc_transport.cc
 		    LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
 
+    # Test: mpc driver for transport, constant vs variable density
+    add_amanzi_test(mpc_transport_var_den mpc_transport_var_den
+                    KIND      int
+                    SOURCE    test/Main.cc test/mpc_transport_var_den.cc
+		    LINK_LIBS ${amanzi_libs} ${UnitTest_LIBRARIES} ${HDF5_LIBRARIES})
+
     # Test: mpc driver for shallow water
     add_amanzi_test(mpc_shallow_water mpc_shallow_water
                     KIND      int

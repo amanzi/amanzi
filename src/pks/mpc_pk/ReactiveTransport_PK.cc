@@ -47,6 +47,15 @@ ReactiveTransport_PK::ReactiveTransport_PK(Teuchos::ParameterList& pk_tree,
   getSubPKPlist_(0)->set("concentration tag current", Tags::COPY.get());
   getSubPKPlist_(0)->set("concentration tag next", "operator_split");
   getSubPKPlist_(0)->set("primary variable password", "state");
+
+  // in the variable density case, the primary variable is the mole fraction;
+  // total_component_concentration is a derived field
+  // (the flag is read from the list since the transport PK may not have parsed it yet)
+  auto tlist = Teuchos::sublist(Teuchos::sublist(global_list, "PKs"), transport_pk_->name());
+  if (!tlist->get<bool>("use constant molar density", true)) {
+    getSubPKPlist_(0)->set<std::string>("primary variable key suffix",
+                                        "total_component_mole_fraction");
+  }
 }
 
 

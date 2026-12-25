@@ -279,6 +279,7 @@ class Transport_PK : public PK_Physical {
 
   // -- coupling with chemistry
   void SetupChemistry(Teuchos::RCP<AmanziChemistry::Chemistry_PK> chem_pk) { chem_pk_ = chem_pk; }
+  const Key& getPrimaryConcentrationKey() const { return tcc_primary_key_; }
   void SetupAlquimia();
 
   // -- access members

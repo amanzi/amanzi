@@ -113,12 +113,12 @@ Transport_PK::Transport_PK::parseParameterList()
   // domain and primary evaluators
   domain_ = tp_list_->template get<std::string>("domain name", "domain");
 
-    // Check for backward compatibility (default is true for backward compatibility)
+  // Check for backward compatibility (default is true for backward compatibility)
   use_constant_molar_density_ = tp_list_->get<bool>("use constant molar density", true);
 
   // Always initialize both keys
   tcc_key_ = Keys::getKey(domain_, "total_component_concentration");
-  tcc_frac_key_ = Keys::getKey(domain_, "total_component_mole_frac");
+  tcc_frac_key_ = Keys::getKey(domain_, "total_component_mole_fraction");
   
   if (use_constant_molar_density_) {
     // OLD BEHAVIOR: tcc is primary variable
@@ -159,7 +159,7 @@ Transport_PK::Transport_PK(const Teuchos::RCP<Teuchos::ParameterList>& glist,
   
   // Always initialize both keys
   tcc_key_ = Keys::getKey(domain_, "total_component_concentration");
-  tcc_frac_key_ = Keys::getKey(domain_, "total_component_mole_frac");
+  tcc_frac_key_ = Keys::getKey(domain_, "total_component_mole_fraction");
   
   if (use_constant_molar_density_) {
     // OLD BEHAVIOR: tcc is primary variable

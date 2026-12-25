@@ -181,19 +181,19 @@ TransportMatrixFracture_PK::AdvanceStep(double t_old, double t_new, bool reinit)
 
   std::string passwd("state");
 
-  // we assume that 0 and 1 correspond to matrix and fracture
-  auto& tcc_prev_m =
-    *S_->GetW<CV_t>(tcc_matrix_key_, Tags::DEFAULT, passwd).ViewComponent("cell", true);
-  auto& tcc_prev_f =
-    *S_->GetW<CV_t>(tcc_fracture_key_, Tags::DEFAULT, passwd).ViewComponent("cell", true);
-
-  auto& tcc_next_m =
-    *S_->GetW<CV_t>(tcc_matrix_key_, Tags::COPY, passwd).ViewComponent("cell", true);
-  auto& tcc_next_f =
-    *S_->GetW<CV_t>(tcc_fracture_key_, Tags::COPY, passwd).ViewComponent("cell", true);
-
   auto pk0 = Teuchos::rcp_dynamic_cast<Transport::Transport_PK>(sub_pks_[0]);
   auto pk1 = Teuchos::rcp_dynamic_cast<Transport::Transport_PK>(sub_pks_[1]);
+
+  // dispersion is applied to primary fields, which are either concentrations or mole fractions
+  const auto& key_m = pk0->getPrimaryConcentrationKey();
+  const auto& key_f = pk1->getPrimaryConcentrationKey();
+
+  // we assume that 0 and 1 correspond to matrix and fracture
+  auto& tcc_prev_m = *S_->GetW<CV_t>(key_m, Tags::DEFAULT, passwd).ViewComponent("cell", true);
+  auto& tcc_prev_f = *S_->GetW<CV_t>(key_f, Tags::DEFAULT, passwd).ViewComponent("cell", true);
+
+  auto& tcc_next_m = *S_->GetW<CV_t>(key_m, Tags::COPY, passwd).ViewComponent("cell", true);
+  auto& tcc_next_f = *S_->GetW<CV_t>(key_f, Tags::COPY, passwd).ViewComponent("cell", true);
 
   int num_aqueous = tcc_next_m.NumVectors();
 
@@ -293,10 +293,10 @@ TransportMatrixFracture_PK::AdvanceStep(double t_old, double t_new, bool reinit)
     op_dispersion_->ApplyInverse(rhs, sol);
 
     // copy only cell component from potentially larger solution vector
-    auto& tcc_m = *S_->GetW<CV_t>(tcc_matrix_key_, Tags::COPY, passwd).ViewComponent("cell");
+    auto& tcc_m = *S_->GetW<CV_t>(key_m, Tags::COPY, passwd).ViewComponent("cell");
     *tcc_m(i) = *(*sol.SubVector(0)->Data()->ViewComponent("cell"))(0);
 
-    auto& tcc_f = *S_->GetW<CV_t>(tcc_fracture_key_, Tags::COPY, passwd).ViewComponent("cell");
+    auto& tcc_f = *S_->GetW<CV_t>(key_f, Tags::COPY, passwd).ViewComponent("cell");
     *tcc_f(i) = *(*sol.SubVector(1)->Data()->ViewComponent("cell"))(0);
 
     if (vo_->getVerbLevel() >= Teuchos::VERB_HIGH) {

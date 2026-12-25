@@ -117,7 +117,7 @@ class Amanzi_PK : public Chemistry_PK {
 
   void ErrorAnalysis(int ierr, std::string& internal_msg);
 
-  virtual void updateSubstate(const Tag& water_tag) override {}
+  virtual void updateSubstate(const Tag& water_tag) override;
 
  private:
   void AllocateAdditionalChemistryStorage_();
@@ -128,11 +128,16 @@ class Amanzi_PK : public Chemistry_PK {
   void InitializeBeakerFields_();
 
   void CopyBeakerStructuresToCellState(int c);
+
+  // factor converting the primary field to concentration [mol/m^3]
+  double tccFactor_(int c) const { return use_mole_fraction_ ? (*bf_.molar_density)[0][c] : 1.0; }
   virtual int advanceSingleCell_(int cell, double dt) override;
   virtual void copyFields_(const Tag& tag_dest, const Tag& tag_source) override {}
 
  protected:
   Key tcc_key_;
+  Key molar_density_key_;
+  bool use_mole_fraction_; // primary field is a mole fraction, tcc is derived
   Key poro_key_;
   Key saturation_key_;
   Key fluid_den_key_;
