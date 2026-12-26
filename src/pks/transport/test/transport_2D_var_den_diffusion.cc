@@ -4,8 +4,7 @@
   The terms of use and "as is" disclaimer for this license are
   provided in the top-level COPYRIGHT file.
 
-  Authors: Konstantin Lipnikov (lipnikov@lanl.gov)
-           Svetlana Tokareva (dasvyat@lanl.gov)
+  Authors: Daniil Svyatsky (dasvyat@lanl.gov)
 */
 
 /*
@@ -53,7 +52,6 @@
 double
 analyticalMolarDensity(double x)
 {
-  // n_l(x) = 50000 + 10000*x
   return 50000.0 + 10000.0 * x;
 }
 
@@ -62,7 +60,6 @@ analyticalMolarDensity(double x)
 double
 analyticalConcentration(double x)
 {
-  // C(x) = 1000 + 1000*x
   return 1000.0 + 1000.0 * x;
 }
 
@@ -71,7 +68,6 @@ analyticalConcentration(double x)
 double
 analyticalMoleFraction(double x)
 {
-  // X(x) = C(x)/n_l(x) = (1+x) / [10*(5+x)]
   return (1.0 + x) / (10.0 * (5.0 + x));
 }
 
@@ -122,7 +118,6 @@ TEST(TRANSPORT_1D_VARIABLE_DENSITY_DIFFUSION)
   Teuchos::RCP<TreeVector> soln = Teuchos::rcp(new TreeVector());
 
   std::cout<<state_list.sublist("verbose object");  
-  Teuchos::RCP<Amanzi::VerboseObject> vo = Teuchos::rcp(new Amanzi::VerboseObject("Test", state_list));
   
   // Create transport PK
   TransportImplicit_PK TPK(pk_tree, plist, S, soln);
@@ -140,28 +135,21 @@ TEST(TRANSPORT_1D_VARIABLE_DENSITY_DIFFUSION)
 
   // Initialize transport
   TPK.Initialize();
-
-  WriteStateStatistics(*S, *vo);
+  WriteStateStatistics(*S);
 
   // Advance to steady state
-  std::cout << "  Solving for steady-state solution..." << std::endl;
-  bool success = TPK.AdvanceStep(t_old, t_new);
-  if (!success) {
-    std::cout << "  Note: Solver reported non-convergence, but solution may still be useful." << std::endl;
-  }
+  bool fail = TPK.AdvanceStep(t_old, t_new);
+  CHECK(!fail);
   TPK.CommitStep(t_old, t_new, Tags::DEFAULT);
+  WriteStateStatistics(*S);
 
   // Get solution
-  const auto& tcc = *S->Get<CompositeVector>("total_component_mole_frac")
-                       .ViewComponent("cell", false);
-  const auto& tcc_conc = *S->Get<CompositeVector>("total_component_concentration")
-                            .ViewComponent("cell", false);
-  const auto& n_l = *S->Get<CompositeVector>("molar_density_liquid")
-                       .ViewComponent("cell", false);
+  const auto& tcc = *S->Get<CompositeVector>("total_component_mole_fraction").ViewComponent("cell");
+  const auto& tcc_conc = *S->Get<CompositeVector>("total_component_concentration").ViewComponent("cell");
+  const auto& n_l = *S->Get<CompositeVector>("molar_density_liquid") .ViewComponent("cell");
 
   // Verify solution
-  int ncells = mesh->getNumEntities(AmanziMesh::Entity_kind::CELL, 
-                                     AmanziMesh::Parallel_kind::OWNED);
+  int ncells = mesh->getNumEntities(Entity_kind::CELL, AmanziMesh::Parallel_kind::OWNED);
 
   double error_X = 0.0;      // L2 error in mole fraction
   double error_C = 0.0;      // L2 error in concentration
@@ -175,9 +163,7 @@ TEST(TRANSPORT_1D_VARIABLE_DENSITY_DIFFUSION)
             << std::endl;
   std::cout << "  " << std::string(85, '-') << std::endl;
 
-  WriteStateStatistics(*S, *vo);
 
-  
   // Print first few, middle, and last few cells
   for (int c = 0; c < ncells; c++) {
     auto xc = mesh->getCellCentroid(c);
@@ -254,6 +240,4 @@ TEST(TRANSPORT_1D_VARIABLE_DENSITY_DIFFUSION)
   CHECK(error_X < tol_X);
   CHECK(error_C < tol_C);
   CHECK(max_error_X < 5.0 * tol_X);  // L-inf can be larger for this problem
-  
-  std::cout << "\nTest PASSED\n" << std::endl;
 }

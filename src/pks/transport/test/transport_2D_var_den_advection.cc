@@ -169,8 +169,8 @@ runCaseA(int nx, int order)
   CHECK(div_max < 1e-10 * kQx * 0.1);
 
   // initial mole fraction at cell centroids
-  auto& tcc =
-    *S->GetW<CompositeVector>("total_component_mole_frac", "state").ViewComponent("cell", true);
+  Key tcc_key = "total_component_mole_fraction";
+  auto& tcc = *S->GetW<CompositeVector>(tcc_key, "state").ViewComponent("cell", true);
   for (int c = 0; c < ncells_all; c++) {
     tcc[0][c] = initialMoleFraction(mesh->getCellCentroid(c)[0]);
   }
@@ -181,7 +181,7 @@ runCaseA(int nx, int order)
   auto computeMass = [&]() {
     S->GetEvaluator("water_content").Update(*S, "test");
     const auto& wc = *S->Get<CompositeVector>("water_content").ViewComponent("cell");
-    const auto& X = *S->Get<CompositeVector>("total_component_mole_frac").ViewComponent("cell");
+    const auto& X = *S->Get<CompositeVector>(tcc_key).ViewComponent("cell");
     double mass(0.0), tmp;
     for (int c = 0; c < ncells_owned; c++) mass += wc[0][c] * X[0][c] * mesh->getCellVolume(c);
     tmp = mass;
@@ -209,7 +209,7 @@ runCaseA(int nx, int order)
   }
 
   // final fields
-  const auto& X = *S->Get<CompositeVector>("total_component_mole_frac").ViewComponent("cell");
+  const auto& X = *S->Get<CompositeVector>(tcc_key).ViewComponent("cell");
   const auto& C = *S->Get<CompositeVector>("total_component_concentration").ViewComponent("cell");
   const auto& wc = *S->Get<CompositeVector>("water_content").ViewComponent("cell");
 
@@ -319,12 +319,12 @@ runConvergence(int order, double min_rate)
 TEST(VAR_DEN_ADVECTION_CASE_A_ORDER1)
 {
   std::cout << "\nTest: variable density advection along a density gradient, order 1" << std::endl;
-  runConvergence(1, 0.6);
+  runConvergence(1, 0.65);
 }
 
 
 TEST(VAR_DEN_ADVECTION_CASE_A_ORDER2)
 {
   std::cout << "\nTest: variable density advection along a density gradient, order 2" << std::endl;
-  runConvergence(2, 1.2);
+  runConvergence(2, 1.30);
 }
