@@ -1462,6 +1462,27 @@ Operator::Clone() const
 
 
 /* ******************************************************************
+* Clean up matrices, preconditioner, deep-clone right-hand side.
+****************************************************************** */
+void Operator::afterClone()
+{
+  if (rhs_.get()) 
+    rhs_ = Teuchos::rcp(new CompositeVector(*rhs_));
+  if (rhs_checkpoint_.get())
+    rhs_checkpoint_ = Teuchos::rcp(new CompositeVector(*rhs_checkpoint_));
+
+  initialize_complete_ = false;
+  compute_complete_ = false;
+  assembly_complete_ = false;
+
+  A_ = Teuchos::null;
+  preconditioner_ = Teuchos::null;
+  Amat_ = Teuchos::null;
+  // smap_ = Teuchos::null;
+}
+
+
+/* ******************************************************************
 * Rudimentary quality control
 ****************************************************************** */
 void

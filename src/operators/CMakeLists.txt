@@ -137,6 +137,7 @@ set(operators_inc_files
     SmoothnessIndicator.hh
     SmoothnessIndicatorShu.hh
     TreeOperator.hh
+    TreeOperatorCPR.hh
     Reconstruction.hh
     ReconstructionCellCochain.hh
     ReconstructionCellLinear.hh
@@ -198,6 +199,7 @@ set(operators_src_files
   Schema.cc SchemaUtils.cc
   SmoothnessIndicatorShu.cc
   TreeOperator.cc
+  TreeOperatorCPR.cc
   ReconstructionCellCochain.cc
   ReconstructionCellLinear.cc
   ReconstructionCellPolynomial.cc

@@ -53,8 +53,10 @@ class Op_Diagonal : public Op {
   virtual Teuchos::RCP<Op> DeepClone() const override
   {
     auto op = Teuchos::rcp(new Op_Diagonal(*this));
-    *op->diag = *diag;
-    *op->diag_shadow = *diag_shadow;
+    if (diag.get()) {
+      op->diag = Teuchos::rcp(new Epetra_MultiVector(*diag));
+      op->diag_shadow = Teuchos::rcp(new Epetra_MultiVector(*diag_shadow));
+    }
     return op;
   }
 

@@ -228,7 +228,9 @@ Operator_Cell::AssembleMatrixOp(const Op_Face_Cell& op,
 Teuchos::RCP<Operator>
 Operator_Cell::Clone() const
 {
-  return Teuchos::rcp(new Operator_Cell(*this));
+  auto tmp = Teuchos::rcp(new Operator_Cell(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

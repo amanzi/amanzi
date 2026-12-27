@@ -25,6 +25,7 @@
 #include "PDE_DiffusionFactory.hh"
 #include "StateArchive.hh"
 #include "TreeOperator.hh"
+#include "TreeOperatorCPR.hh"
 
 #include "FlowEnergyPH_PK.hh"
 #include "PK_MPCStrong.hh"
@@ -269,21 +270,18 @@ FlowEnergyPH_PK::Initialize()
 
   if (use_cptr_prec_) {
     op_tree_amg_ = op_tree_pc_->Clone();
-    op_tree_ilu_ = op_tree_pc_->Clone();
 
     pc_name = "ILU";
-    inv_list = AmanziSolvers::mergePreconditionerSolverLists(
+    auto inv_ilu = AmanziSolvers::mergePreconditionerSolverLists(
       pc_name, *preconditioner_list_, solver_name, *solver_list, true);
-    op_tree_ilu_->set_inverse_parameters(inv_list);
 
     pc_name = "Hypre AMG";
-    inv_list = AmanziSolvers::mergePreconditionerSolverLists(
+    auto inv_amg = AmanziSolvers::mergePreconditionerSolverLists(
       pc_name, *preconditioner_list_, solver_name, *solver_list, true);
-    op_tree_amg_->set_inverse_parameters(inv_list);
+    op_tree_amg_->set_inverse_parameters(inv_amg);
  
     op_tree_amg_->set_block(0, 1, Teuchos::null);
     auto block = op_tree_amg_->get_operator_block(1, 1);
-    /*
     for (int loop = 0; loop < 2; ++loop) {
       auto pos = block->FindMatrixOp(
         Operators::OPERATOR_SCHEMA_BASE_FACE + Operators::OPERATOR_SCHEMA_DOFS_CELL,
@@ -291,7 +289,8 @@ FlowEnergyPH_PK::Initialize()
         false);
       if (pos != block->end()) block->OpErase(pos);
     }
-    */
+
+    op_tree_cpr_ = Teuchos::rcp(new Operators::TreeOperatorCPR(*my_list_, inv_amg, inv_ilu));
   }
 
   // output of initialization statistics
@@ -481,9 +480,7 @@ FlowEnergyPH_PK::UpdatePreconditioner(double t, Teuchos::RCP<const TreeVector> u
   }
 
   if (use_cptr_prec_) {
-    op_tree_ilu_->AssembleMatrix();
-    op_tree_ilu_->InitializeInverse();
-    op_tree_ilu_->ComputeInverse();  // FIXME shoud be called automatically by ApplyInverse()
+    op_tree_cpr_->Init(op_tree_pc_, op_tree_amg_);
   } else {
     op_tree_pc_->AssembleMatrix();
     op_tree_pc_->InitializeInverse();
@@ -503,16 +500,7 @@ FlowEnergyPH_PK::ApplyPreconditioner(Teuchos::RCP<const TreeVector> X, Teuchos::
     ok = op_tree_pc_->ApplyInverse(*X, *Y);
     // return PK_MPCStrong<PK_BDF>::ApplyPreconditioner(X, Y);
   } else {
-    Operators::Impl::TreeOperator_BlockDiagonalPreconditioner gs(*op_tree_amg_);
-    // Operators::Impl::TreeOperator_BlockTriangularPreconditioner gs(*op_tree_amg_);
-    ok = gs.ApplyInverse(*X, *Y);
-
-    TreeVector res(*Y), Y2(*Y);
-    op_tree_ilu_->Apply(*Y, res);
-    res.Update(1.0, *X, -1.0);  // r = x - J * inv(J_ell) x
-
-    ok = op_tree_ilu_->ApplyInverse(res, Y2);
-    Y->Update(1.0, Y2, 1.0);
+    ok = op_tree_cpr_->ApplyInverse(*X, *Y);
   }
   return ok;
 }

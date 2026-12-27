@@ -239,7 +239,9 @@ Operator_Edge::AssembleMatrixOp(const Op_Edge_Edge& op,
 Teuchos::RCP<Operator>
 Operator_Edge::Clone() const
 {
-  return Teuchos::rcp(new Operator_Edge(*this));
+  auto tmp = Teuchos::rcp(new Operator_Edge(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

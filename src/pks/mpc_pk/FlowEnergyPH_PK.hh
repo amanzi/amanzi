@@ -29,6 +29,7 @@ Process kernel that strongly couples Flow PK with Energy PK.
 #include "PK_BDF.hh"
 #include "PK_MPCStrong.hh"
 #include "PK_Factory.hh"
+#include "TreeOperatorCPR.hh"
 
 #include "Upwind.hh"
 //#include "ThermodynamicStateEvaluators.hh"
@@ -108,7 +109,8 @@ protected:
   Teuchos::RCP<Operators::PDE_Advection> pde10_adv_, pde01_adv_;
   Teuchos::RCP<Operators::PDE_Accumulation> pde10_acc_, pde01_acc_;
 
-  Teuchos::RCP<Operators::TreeOperator> op_tree_amg_, op_tree_ilu_;
+  Teuchos::RCP<Operators::TreeOperator> op_tree_amg_;
+  Teuchos::RCP<Operators::TreeOperatorCPR> op_tree_cpr_;
   bool use_cptr_prec_ = false;
 
   // keys

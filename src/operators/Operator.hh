@@ -206,7 +206,6 @@ class Operator : public Matrix<CompositeVector, CompositeVectorSpace> {
   using VectorSpace_t = CompositeVector::VectorSpace_t;
 
   // constructors
-  // At the moment CVS is the domain and range of the operator
   Operator() { apply_calls_ = 0; }
 
   // deprecated but yet supported
@@ -245,8 +244,11 @@ class Operator : public Matrix<CompositeVector, CompositeVectorSpace> {
   virtual ~Operator() = default;
 
   // a specialized copy constructor is used to extend the operator, e.g.
-  // by adding more operators to it.
+  // by adding more operators to it. Typically we want a separate matrix,
+  // preconditioner and right-hand side for the cloned object. This is 
+  // consistent with the default behavior where these objects are null.
   virtual Teuchos::RCP<Operator> Clone() const;
+  void afterClone();
 
   void Init();
 

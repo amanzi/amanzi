@@ -80,12 +80,12 @@ TEST(OPERATOR_CLONE)
   Teuchos::RCP<const Mesh> mesh = meshfactory.create(0.0, 0.0, 1.0, 1.0, 10, 10);
 
   // TEST 1
-  // create diffusion operator
-  auto op = Teuchos::rcp(new PDE_DiffusionMFD(op_list, mesh));
-  op->Init(op_list);
-  op->UpdateMatrices(Teuchos::null, Teuchos::null);
+  // create diffusion problem
+  auto pde = Teuchos::rcp(new PDE_DiffusionMFD(op_list, mesh));
+  pde->Init(op_list);
+  pde->UpdateMatrices(Teuchos::null, Teuchos::null);
 
-  auto global_op = op->global_operator();
+  auto global_op = pde->global_operator();
   int nops = global_op->size();
   auto opt = *global_op->begin();
 
@@ -124,4 +124,21 @@ TEST(OPERATOR_CLONE)
   global_op->OpPushBack(opt->DeepClone());
   global_op->OpPushBack(ops->DeepClone());
   Print(*global_op);
+
+  // TEST 5
+  // clone with empty assembled matrices
+  auto clone = global_op->Clone();
+  global_op->SymbolicAssembleMatrix();
+  global_op->AssembleMatrix();
+
+  clone->SymbolicAssembleMatrix();
+  clone->AssembleMatrix();
+
+  CHECK(global_op->A().get() != clone->A().get());
+
+  // TEST 6
+  // clone with non-empty assembled matrices
+  auto clone2 = global_op->Clone();
+  clone2->SymbolicAssembleMatrix();
+  CHECK(global_op->A().get() != clone2->A().get());
 }

@@ -114,6 +114,10 @@ TreeOperator::TreeOperator(const TreeOperator& other)
   inv_plist_ = other.inv_plist_;
   inverse_pars_set_ = other.inverse_pars_set_;
 
+  initialize_complete_ = false;
+  compute_complete_ = false;
+  assembly_complete_ = false;
+
   for (int i = 0; i != row_size_; ++i) {
     for (int j = 0; j != col_size_; ++j) {
       if (other.blocks_[i][j] != Teuchos::null) {
