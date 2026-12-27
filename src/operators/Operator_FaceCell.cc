@@ -563,7 +563,9 @@ Operator_FaceCell::AssembleMatrixOp(const Op_SurfaceFace_SurfaceCell& op,
 Teuchos::RCP<Operator>
 Operator_FaceCell::Clone() const
 {
-  return Teuchos::rcp(new Operator_FaceCell(*this));
+  auto tmp = Teuchos::rcp(new Operator_FaceCell(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

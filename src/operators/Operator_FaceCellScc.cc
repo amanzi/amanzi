@@ -388,7 +388,9 @@ Operator_FaceCellScc::SymbolicAssembleMatrixOp(const Op_Cell_FaceCell& op,
 Teuchos::RCP<Operator>
 Operator_FaceCellScc::Clone() const
 {
-  return Teuchos::rcp(new Operator_FaceCellScc(*this));
+  auto tmp = Teuchos::rcp(new Operator_FaceCellScc(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

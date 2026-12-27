@@ -688,7 +688,9 @@ Operator_Schema::AssembleMatrixOp(const Op_MeshInjection& op,
 Teuchos::RCP<Operator>
 Operator_Schema::Clone() const
 {
-  return Teuchos::rcp(new Operator_Schema(*this));
+  auto tmp = Teuchos::rcp(new Operator_Schema(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

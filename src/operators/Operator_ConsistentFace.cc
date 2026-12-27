@@ -145,7 +145,9 @@ Operator_ConsistentFace::AssembleMatrixOp(const Op_Cell_FaceCell& op,
 Teuchos::RCP<Operator>
 Operator_ConsistentFace::Clone() const
 {
-  return Teuchos::rcp(new Operator_ConsistentFace(*this));
+  auto tmp = Teuchos::rcp(new Operator_ConsistentFace(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

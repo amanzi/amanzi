@@ -237,7 +237,9 @@ Operator_FaceCellSff::InitializeInverse()
 Teuchos::RCP<Operator>
 Operator_FaceCellSff::Clone() const
 {
-  return Teuchos::rcp(new Operator_FaceCellSff(*this));
+  auto tmp = Teuchos::rcp(new Operator_FaceCellSff(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

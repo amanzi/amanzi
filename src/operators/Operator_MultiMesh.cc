@@ -170,7 +170,9 @@ Operator_MultiMesh::AssembleMatrixOp(const Op_Cell_FaceCell& op,
 Teuchos::RCP<Operator>
 Operator_MultiMesh::Clone() const
 {
-  return Teuchos::rcp(new Operator_MultiMesh(*this));
+  auto tmp = Teuchos::rcp(new Operator_MultiMesh(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

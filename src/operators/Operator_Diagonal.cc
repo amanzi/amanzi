@@ -209,7 +209,9 @@ Operator_Diagonal::AssembleMatrixOp(const Op_Cell_Cell& op,
 Teuchos::RCP<Operator>
 Operator_Diagonal::Clone() const
 {
-  return Teuchos::rcp(new Operator_Diagonal(*this));
+  auto tmp = Teuchos::rcp(new Operator_Diagonal(*this));
+  tmp->afterClone();
+  return tmp;
 }
 
 } // namespace Operators

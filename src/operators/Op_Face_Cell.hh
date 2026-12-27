@@ -45,6 +45,16 @@ class Op_Face_Cell : public Op {
     matrices_shadow = matrices;
   }
 
+  virtual Teuchos::RCP<Op> DeepClone() const
+  {
+    auto op = Teuchos::rcp(new Op_Face_Cell(*this));
+    if (diag.get()) {
+      op->diag = Teuchos::rcp(new Epetra_MultiVector(*diag));
+      op->diag_shadow = Teuchos::rcp(new Epetra_MultiVector(*diag_shadow));
+    }
+    return op;
+  }
+
   virtual void ApplyMatrixFreeOp(const Operator* assembler,
                                  const CompositeVector& X,
                                  CompositeVector& Y) const
