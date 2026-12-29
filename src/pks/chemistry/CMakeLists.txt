@@ -99,6 +99,15 @@ if (BUILD_TESTS AND ENABLE_Unstructured)
                               ${XERCES_LIBRARIES} ${XERCES_ICU_LIBRARIES} ${NOX_LIBRARIES}
                               ${HYPRE_LIBRARY})
 
+    add_amanzi_test(chemistry_quartz_manning chemistry_quartz_manning
+                    KIND int
+                    SOURCE test/Main.cc test/chemistry_quartz_manning.cc
+                    LINK_LIBS chemistry_pk time_integration state pks data_structures operators
+                              mesh_functions mesh mesh_factory error_handling
+                              ${UnitTest_LIBRARIES} ${Teuchos_LIBRARIES} ${Epetra_LIBRARIES}
+                              ${XERCES_LIBRARIES} ${XERCES_ICU_LIBRARIES} ${NOX_LIBRARIES}
+                              ${HYPRE_LIBRARY})
+
     if (ENABLE_ALQUIMIA)
       add_amanzi_test(chemistry_alquimia_pk chemistry_alquimia_pk
                       KIND int

@@ -42,8 +42,12 @@ class SecondarySpecies : public Species {
   virtual void Update(const std::vector<Species>& primary_species,
                       const Species& water_species) = 0;
 
-  // update temperature dependent quantities
-  void UpdateTemperatureDependentCoefs(double T);
+  // update temperature and density dependent quantities
+  //   T: temperature [K], rho: water density [kg/m^3]
+  void UpdateTemperatureDependentCoefs(double T, double rho = 1000.0);
+
+  // log10 of equilibrium constant of quartz (Manning, 1994; Xu et al., 2023, Eq. 1)
+  static double LogKQuartzManning(double T, double rho);
 
   // add stoichiometric contribution of complex to total
   virtual void AddContributionToTotal(std::vector<double>* total) = 0;
@@ -80,6 +84,7 @@ class SecondarySpecies : public Species {
   double logK_;
 
   Teuchos::RCP<FunctionTabular> func_;
+  bool quartz_manning_; // logK is a function of T and water density
 };
 
 } // namespace AmanziChemistry

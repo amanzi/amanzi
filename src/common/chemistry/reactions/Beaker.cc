@@ -1050,7 +1050,7 @@ Beaker::UpdateTemperatureDependentCoefs_()
   }
 
   for (auto it = minerals_.begin(); it != minerals_.end(); ++it) {
-    it->UpdateTemperatureDependentCoefs(temperature_);
+    it->UpdateTemperatureDependentCoefs(temperature_, water_density_kg_m3_);
   }
 
   for (auto it = surface_complexation_rxns_.begin(); it != surface_complexation_rxns_.end(); ++it) {

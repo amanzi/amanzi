@@ -22,6 +22,12 @@ The list of parameters for each reaction includes
 
   * `"equilibrium constant`" ``[double]`` is logarithm of the equilibrium constant.
 
+  * `"equilibrium constant model`" ``[string]`` is optional. Available option is *Manning quartz*,
+    which evaluates log10 of the quartz equilibrium constant as a function of temperature [K] and
+    density of single-phase water [g/cm^3] (Manning, 1994; Xu et al., 2023, Eq. 1).
+    The constant is recomputed from the current temperature and water density.
+    In this case, `"equilibrium constant`" is not used and may be omitted.
+
   * `"rate constant`" ``[double]`` is log10 of the reaction rate constant.
 
   * `"modifiers`" ``[string]`` is the list of pairs: species name and value of modyfying exponent,

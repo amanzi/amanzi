@@ -294,7 +294,7 @@ SUITE(GeochemistryTestsMineral)
     mineral_->UpdateVolumeFraction(rate, delta_time);
     CHECK_CLOSE(mineral_->volume_fraction(), 100.0, 1.0e-10);
   }
-*/
+  */
   /*
   TEST_FIXTURE(MineralTest, Mineral_UpdateSpecificSurfaceArea) {
     // code currently has a hard coded value of 100
@@ -302,7 +302,7 @@ SUITE(GeochemistryTestsMineral)
     mineral_->UpdateSpecificSurfaceArea();
     CHECK_CLOSE(mineral_->specific_surface_area(), 100.0, 1.0e-10);
   }
-*/
+  */
 
   //---------------------------------------------------------------
   // Test the log10(IAP/K) for Alunogen
@@ -311,5 +311,29 @@ SUITE(GeochemistryTestsMineral)
   {
     mineral_->Update(primary_species_, water_);
     CHECK_CLOSE(mineral_->saturation_index(), -0.418659904607586, 1.0e-10);
+  }
+
+  //---------------------------------------------------------------
+  // Quartz equilibrium constant (Manning, 1994) in single-phase water
+  //---------------------------------------------------------------
+  TEST_FIXTURE(MineralTest, Mineral_quartz_Manning)
+  {
+    Teuchos::ParameterList plist;
+    plist.set<double>("gram molecular weight", 60.08)
+      .set<std::string>("equilibrium constant model", "Manning quartz")
+      .set<std::string>("reaction", "1.0 H+")
+      .set<double>("specific surface area", 1.0)
+      .set<double>("molar volume", 2.2688e-5);
+    ac::Mineral quartz(3, "Quartz", plist, primary_species_);
+
+    // reference values: T [K], rho [kg/m^3]
+    CHECK_CLOSE(quartz.logK(), -3.9987489710174042, 1.0e-10);
+
+    quartz.UpdateTemperatureDependentCoefs(673.15, 500.0);
+    CHECK_CLOSE(quartz.logK(), -1.8292418204795209, 1.0e-10);
+    CHECK_CLOSE(quartz.lnK(), -1.8292418204795209 * std::log(10.0), 1.0e-10);
+
+    quartz.UpdateTemperatureDependentCoefs(773.15, 300.0);
+    CHECK_CLOSE(quartz.logK(), -1.8775556775794198, 1.0e-10);
   }
 } // end SUITE(GeochemistryTestMineral)

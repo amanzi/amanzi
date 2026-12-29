@@ -14,6 +14,7 @@
   minerals.
 */
 
+#include <cmath>
 #include <iostream>
 #include <iomanip>
 #include <sstream>
@@ -39,7 +40,8 @@ SecondarySpecies::SecondarySpecies()
     h2o_stoich_(0.0),
     lnK_(0.0),
     lnQK_(0.0),
-    logK_(0.0)
+    logK_(0.0),
+    quartz_manning_(false)
 {
   species_names_.clear();
   species_ids_.clear();
@@ -54,10 +56,22 @@ SecondarySpecies::SecondarySpecies(int id,
                                    const std::string& name,
                                    const Teuchos::ParameterList& plist,
                                    const std::vector<Species>& primary_species)
-  : Species(id, name, plist), lnK_(0.0), lnQK_(0.0)
+  : Species(id, name, plist), lnK_(0.0), lnQK_(0.0), quartz_manning_(false)
 {
-  // two ways to initialize the reaction equilibrium constant
-  if (plist.isSublist("equilibrium constant")) {
+  // three ways to initialize the reaction equilibrium constant
+  std::string model;
+  if (plist.isParameter("equilibrium constant model")) {
+    model = plist.get<std::string>("equilibrium constant model");
+  }
+  if (model == "Manning quartz") {
+    quartz_manning_ = true;
+    double T = plist.isParameter("temperature") ? plist.get<double>("temperature") : 298.15;
+    logK_ = LogKQuartzManning(T, 1000.0);
+  } else if (model != "") {
+    Errors::Message msg;
+    msg << "Unknown equilibrium constant model: " << model << ", valid names: Manning quartz\n";
+    Exceptions::amanzi_throw(msg);
+  } else if (plist.isSublist("equilibrium constant")) {
     auto x = plist.sublist("equilibrium constant").get<Teuchos::Array<double>>("T").toVector();
     auto y = plist.sublist("equilibrium constant").get<Teuchos::Array<double>>("Keq").toVector();
     func_ = Teuchos::rcp(new FunctionTabular(x, y, 0));
@@ -91,11 +105,35 @@ SecondarySpecies::SecondarySpecies(int id,
 * Recalculates equilibrium constant
 ******************************************************************* */
 void
-SecondarySpecies::UpdateTemperatureDependentCoefs(double T)
+SecondarySpecies::UpdateTemperatureDependentCoefs(double T, double rho)
 {
-  if (func_.get() != nullptr) {
+  if (quartz_manning_) {
+    logK_ = LogKQuartzManning(T, rho);
+    lnK_ = acu::log_to_ln(logK_);
+  } else if (func_.get() != nullptr) {
     logK_ = (*func_)({ T });
   }
+}
+
+
+/* *******************************************************************
+* Quartz solubility in single-phase water, Manning (1994):
+*
+*   log K = 4.262 - 5764.2 / T + 1.7513e6 / T^2 - 2.2869e8 / T^3
+*         + [2.8454 - 1006.9 / T + 3.5689e5 / T^2] log(rho)
+*
+* where T is temperature [K], rho is water density [g/cm^3], and log
+* is the decimal logarithm. See Xu et al., Proc. 48th Workshop on
+* Geothermal Reservoir Engineering, Stanford, 2023, Eq. (1).
+* Input density is in [kg/m^3].
+******************************************************************* */
+double
+SecondarySpecies::LogKQuartzManning(double T, double rho)
+{
+  double T2 = T * T;
+  double log_rho = std::log10(rho / 1000.0);
+  return 4.262 - 5764.2 / T + 1.7513e6 / T2 - 2.2869e8 / (T2 * T) +
+         (2.8454 - 1006.9 / T + 3.5689e5 / T2) * log_rho;
 }
 
 
