@@ -197,6 +197,7 @@ class PDE_DiffusionMFD : public virtual PDE_Diffusion {
   virtual double ComputeTransmissibility(int f) const override;
   // -- transmissibility of the half of face f in owned cell c
   double ComputeTransmissibility(int f, int c) const;
+  virtual void ComputeTransmissibilities(CompositeVector& trans) override;
   virtual double ComputeGravityFlux(int f) const override { return 0.0; }
 
   // developer checks

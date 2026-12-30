@@ -140,6 +140,14 @@ class PDE_DiffusionFVwithGravity
   }
 
   // -- create a lineratized operator
+  // -- computes the transmissibilities with the gravity term, as the FV
+  //    version alone would mark both as computed without the gravity term
+  virtual void ComputeTransmissibilities(CompositeVector& trans) override
+  {
+    if (!transmissibility_initialized_) ComputeTransmissibility_(gravity_term_);
+    PDE_DiffusionFV::ComputeTransmissibilities(trans);
+  }
+
   virtual void UpdateMatrices(const Teuchos::Ptr<const CompositeVector>& flux,
                               const Teuchos::Ptr<const CompositeVector>& u) override;
   virtual void UpdateFlux(const Teuchos::Ptr<const CompositeVector>& u,

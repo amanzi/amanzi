@@ -534,5 +534,20 @@ PDE_DiffusionFV::ComputeTransmissibility(int f) const
   return trans_face[0][f];
 }
 
+
+/* ******************************************************************
+* Two-point transmissibility of every face: FV transmissibilities
+* already include the cells on both sides.
+****************************************************************** */
+void
+PDE_DiffusionFV::ComputeTransmissibilities(CompositeVector& trans)
+{
+  if (!transmissibility_initialized_) ComputeTransmissibility_();
+
+  const Epetra_MultiVector& trans_face = *transmissibility_->ViewComponent("face", false);
+  Epetra_MultiVector& result = *trans.ViewComponent("face", false);
+  for (int f = 0; f != nfaces_owned; ++f) result[0][f] = std::abs(trans_face[0][f]);
+}
+
 } // namespace Operators
 } // namespace Amanzi
