@@ -1507,6 +1507,39 @@ PDE_DiffusionMFD::ComputeTransmissibility(int f) const
 }
 
 
+/* ******************************************************************
+* Two-point transmissibility of every face: the resistances (inverse
+* transmissibilities) of the half faces in each cell, in series.
+****************************************************************** */
+void
+PDE_DiffusionMFD::ComputeTransmissibilities(CompositeVector& trans)
+{
+  CompositeVectorSpace cvs;
+  cvs.SetMesh(mesh_);
+  cvs.SetGhosted(true);
+  cvs.SetComponent("face", AmanziMesh::Entity_kind::FACE, 1);
+
+  // sum the resistance of each half face over owned cells, then across
+  // processor boundaries
+  CompositeVector resist(cvs, true);
+  resist.PutScalarMasterAndGhosted(0.0);
+  {
+    Epetra_MultiVector& resist_face = *resist.ViewComponent("face", true);
+    for (int c = 0; c != ncells_owned; ++c) {
+      const auto& faces = mesh_->getCellFaces(c);
+      for (int i = 0; i != faces.size(); ++i) {
+        resist_face[0][faces[i]] += 1.0 / std::abs(ComputeTransmissibility(faces[i], c));
+      }
+    }
+  }
+  resist.GatherGhostedToMaster("face", Add);
+
+  const Epetra_MultiVector& resist_face = *resist.ViewComponent("face", false);
+  Epetra_MultiVector& result = *trans.ViewComponent("face", false);
+  for (int f = 0; f != nfaces_owned; ++f) result[0][f] = 1.0 / resist_face[0][f];
+}
+
+
 double
 PDE_DiffusionMFD::ComputeTransmissibility(int f, int c) const
 {

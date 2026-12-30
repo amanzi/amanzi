@@ -154,6 +154,22 @@ class PDE_Diffusion : public PDE_HelperDiscretization {
   virtual double ComputeTransmissibility(int f) const = 0;
   virtual double ComputeGravityFlux(int f) const = 0;
 
+  // -- two-point transmissibility of every face: the tensor coefficient (but
+  //    not the scalar coefficient) through the cells on both sides of the
+  //    face in series, so that the flux across a face is approximately its
+  //    transmissibility times the potential difference between its cells.
+  //    Fills the owned entries of the "face" component of trans.  Unlike
+  //    ComputeTransmissibility(f), which is discretization-specific, this has
+  //    the same meaning for every discretization that supports it, and throws
+  //    for those that do not.  Requires the tensor coefficient and, for
+  //    operators with gravity, the density to be set.
+  virtual void ComputeTransmissibilities(CompositeVector& trans)
+  {
+    Errors::Message msg("Diffusion implementation does not support computing two-point face "
+                        "transmissibilities.");
+    Exceptions::amanzi_throw(msg);
+  }
+
   // access
   int schema_prec_dofs() { return global_op_schema_; }
   int schema_dofs() { return local_op_schema_; }

@@ -144,6 +144,7 @@ class PDE_DiffusionFV : public virtual PDE_Diffusion {
   // -- interface to solvers for treating nonlinear BCs.
   virtual double ComputeTransmissibility(int f) const override;
   virtual double ComputeGravityFlux(int f) const override { return 0.0; }
+  virtual void ComputeTransmissibilities(CompositeVector& trans) override;
 
   // access
   const CompositeVector& transmissibility() { return *transmissibility_; }

@@ -161,3 +161,78 @@ TEST(OPERATOR_DIFFUSION_GRAVITY_FV)
 {
   RunTestGravity("diffusion operator gravity fv");
 }
+
+
+/* *****************************************************************
+* Two-point face transmissibilities, which must agree across
+* discretizations: on a uniform Cartesian mesh with a scalar tensor
+* both are the two half faces in series, K_c area / |x_f - x_c| each.
+* **************************************************************** */
+void
+RunTestTransmissibilities(std::string op_list_name)
+{
+  using namespace Amanzi;
+  using namespace Amanzi::AmanziMesh;
+  using namespace Amanzi::AmanziGeometry;
+  using namespace Amanzi::Operators;
+
+  auto comm = Amanzi::getDefaultComm();
+  if (comm->MyPID() == 0)
+    std::cout << "\nTest: two-point face transmissibilities, " << op_list_name << std::endl;
+
+  std::string xmlFileName = "test/operator_diffusion.xml";
+  Teuchos::ParameterXMLFileReader xmlreader(xmlFileName);
+  Teuchos::ParameterList plist = xmlreader.getParameters();
+  Teuchos::ParameterList op_list = plist.sublist("PK operator").sublist(op_list_name);
+
+  MeshFactory meshfactory(comm);
+  meshfactory.set_preference(Preference({ Framework::MSTK }));
+  Teuchos::RCP<const Mesh> mesh = meshfactory.create(0.0, 0.0, 1.0, 1.0, 3, 3);
+
+  auto Kfunc = [&](int c) { return 1.0 + fabs((mesh->getCellCentroid(c))[0]); };
+  int ncells_wghost =
+    mesh->getNumEntities(AmanziMesh::Entity_kind::CELL, AmanziMesh::Parallel_kind::ALL);
+  auto K = Teuchos::rcp(new std::vector<WhetStone::Tensor>());
+  for (int c = 0; c < ncells_wghost; c++) {
+    WhetStone::Tensor Kc(2, 1);
+    Kc(0, 0) = Kfunc(c);
+    K->push_back(Kc);
+  }
+
+  auto bc = Teuchos::rcp(new BCs(mesh, AmanziMesh::Entity_kind::FACE, WhetStone::DOF_Type::SCALAR));
+  AmanziGeometry::Point g(0.0, -1.0);
+  Operators::PDE_DiffusionFactory opfactory;
+  Teuchos::RCP<PDE_Diffusion> op = opfactory.Create(op_list, mesh, bc, 2.0, g);
+  op->SetTensorCoefficient(K);
+
+  CompositeVectorSpace cvs;
+  cvs.SetMesh(mesh)->SetGhosted(false)->AddComponent("face", AmanziMesh::Entity_kind::FACE, 1);
+  CompositeVector trans(cvs);
+  op->ComputeTransmissibilities(trans);
+
+  const Epetra_MultiVector& trans_f = *trans.ViewComponent("face", false);
+  for (int f = 0; f != trans_f.MyLength(); ++f) {
+    double resist = 0.0;
+    for (int c : mesh->getFaceCells(f)) {
+      double dist = norm(mesh->getFaceCentroid(f) - mesh->getCellCentroid(c));
+      resist += dist / (Kfunc(c) * mesh->getFaceArea(f));
+    }
+    CHECK_CLOSE(1.0 / resist, trans_f[0][f], 1.e-12 / resist);
+  }
+}
+
+
+TEST(OPERATOR_DIFFUSION_TRANSMISSIBILITIES_MFD)
+{
+  RunTestTransmissibilities("diffusion operator gravity mfd");
+}
+
+TEST(OPERATOR_DIFFUSION_TRANSMISSIBILITIES_FV)
+{
+  RunTestTransmissibilities("diffusion operator gravity fv");
+}
+
+TEST(OPERATOR_DIFFUSION_TRANSMISSIBILITIES_NLFV_THROWS)
+{
+  CHECK_THROW(RunTestTransmissibilities("diffusion operator nlfv"), Exceptions::Amanzi_exception);
+}
