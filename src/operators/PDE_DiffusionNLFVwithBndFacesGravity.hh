@@ -133,6 +133,7 @@ class PDE_DiffusionNLFVwithBndFacesGravity
                           const Teuchos::Ptr<CompositeVector>& flux) override;
 
   // -- modify an operator
+  virtual void ApplyBCs(bool primary, bool eliminate, bool essential_eqn) override;
   virtual void ModifyMatrices(const CompositeVector& u) override {};
   virtual void ScaleMassMatrices(double s) override {};
 

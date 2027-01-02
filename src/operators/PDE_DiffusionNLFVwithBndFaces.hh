@@ -118,6 +118,7 @@ class PDE_DiffusionNLFVwithBndFaces : public virtual PDE_Diffusion {
   void OneSidedWeightFluxes_(int i0, const CompositeVector& u, CompositeVector& sideflux);
   int OrderCellsByGlobalId_(const AmanziMesh::cEntity_ID_View& cells, int& c1, int& c2);
   int NLTPFAContributions_(int f, double& tc1, double& tc2,  double& tc3, double& tc4);
+  void NewtonCorrectionBndFace_(int i, double vmod, int bc, WhetStone::DenseMatrix& Aface);
 
  protected:
   int dim_, manifold_dim_;

@@ -118,6 +118,39 @@ PDE_DiffusionNLFVwithBndFacesGravity::UpdateMatrices(
   global_op_->rhs()->GatherGhostedToMaster();
 }
 
+
+/* ******************************************************************
+* Boundary conditions. The base class removes the one-sided flux
+* F_f = F1 u_c - F2 u_b from the cell equation on Neumann faces. The
+* gravity part of this flux was added to the cell right-hand side in
+* UpdateMatrices() using the full row of the local matrix; it has to
+* be removed as well.
+****************************************************************** */
+void
+PDE_DiffusionNLFVwithBndFacesGravity::ApplyBCs(bool primary, bool eliminate, bool essential_eqn)
+{
+  PDE_DiffusionNLFVwithBndFaces::ApplyBCs(primary, eliminate, essential_eqn);
+
+  const std::vector<int>& bc_model = bcs_trial_[0]->bc_model();
+  const Epetra_MultiVector& flux_data = *stencil_data_->ViewComponent("flux_data", true);
+
+  global_op_->rhs()->PutScalarGhosted(0.0);
+  Epetra_MultiVector& rhs_cell = *global_op_->rhs()->ViewComponent("cell", true);
+
+  for (int f = 0; f < nfaces_owned; ++f) {
+    if (bc_model[f] == OPERATOR_BC_NEUMANN) {
+      int c = mesh_->getFaceCells(f)[0];
+      double rho_g = GetDensity(c) * fabs(g_[dim_ - 1]);
+      double zf = (mesh_->getFaceCentroid(f))[dim_ - 1];
+      double zc = (mesh_->getCellCentroid(c))[dim_ - 1];
+
+      rhs_cell[0][c] += (flux_data[0][f] * zc - flux_data[dim_][f] * zf) * rho_g;
+    }
+  }
+
+  global_op_->rhs()->GatherGhostedToMaster("cell", Add);
+}
+
 /* ******************************************************************
 * Calculate flux using cell-centered data.
 * **************************************************************** */

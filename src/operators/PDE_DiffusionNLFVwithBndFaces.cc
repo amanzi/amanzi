@@ -703,6 +703,7 @@ PDE_DiffusionNLFVwithBndFaces::UpdateMatricesNewtonCorrection(
   const Epetra_MultiVector& kf = *k_->ViewComponent("face");
   const Epetra_MultiVector& dkdp_f = *dkdp_->ViewComponent("face");
   const Epetra_MultiVector& flux_f = *flux->ViewComponent("face");
+  const std::vector<int>& bc_model = bcs_trial_[0]->bc_model();
 
   // populate the local matrices
   for (int f = 0; f < nfaces_owned; f++) {
@@ -727,12 +728,36 @@ PDE_DiffusionNLFVwithBndFaces::UpdateMatricesNewtonCorrection(
     if (ncells == 2) {
       Aface(i, i) = vmod;
       Aface(1 - i, i) = -vmod;
-    } else if (i == 0) {
-      Aface(0, 0) = vmod;
+    } else {
+      NewtonCorrectionBndFace_(i, vmod, bc_model[f], Aface);
     }
 
     jac_op_->matrices[f] = Aface;
   }
+}
+
+
+/* ******************************************************************
+* Upwind Newton correction on a boundary face f with adjacent cell c.
+*
+* The outward flux F_f depends on kr(p_up), where p_up is u_c for an
+* outflow face (i = 0) and u_b for an inflow face (i = 1). Its
+* derivative w.r.t. p_up is +vmod for outflow and -vmod for inflow.
+*
+* F_f enters the cell equation (row 0) with sign +1 unless the face is
+* Neumann (flux is prescribed there), and the boundary equation (row 1)
+* with sign -1 unless the face is Dirichlet (row 1 is u_b = g there).
+****************************************************************** */
+void
+PDE_DiffusionNLFVwithBndFaces::NewtonCorrectionBndFace_(int i,
+                                                        double vmod,
+                                                        int bc,
+                                                        WhetStone::DenseMatrix& Aface)
+{
+  double dFdp = (i == 0) ? vmod : -vmod;
+
+  if (bc != OPERATOR_BC_NEUMANN) Aface(0, i) = dFdp;
+  if (bc != OPERATOR_BC_DIRICHLET) Aface(1, i) = -dFdp;
 }
 
 
@@ -761,6 +786,7 @@ PDE_DiffusionNLFVwithBndFaces::UpdateMatricesNewtonCorrection(
   const Epetra_MultiVector& kf = *k_->ViewComponent("face");
   const Epetra_MultiVector& dkdp_f = *dkdp_->ViewComponent("face");
   const Epetra_MultiVector& flux_f = *flux->ViewComponent("face");
+  const std::vector<int>& bc_model = bcs_trial_[0]->bc_model();
   const Epetra_MultiVector& factor_cell = *factor->ViewComponent("cell");
 
   // populate the local matrices
@@ -792,8 +818,8 @@ PDE_DiffusionNLFVwithBndFaces::UpdateMatricesNewtonCorrection(
     if (ncells == 2) {
       Aface(i, i) = vmod;
       Aface(1 - i, i) = -vmod;
-    } else if (i == 0) {
-      Aface(0, 0) = vmod;
+    } else {
+      NewtonCorrectionBndFace_(i, vmod, bc_model[f], Aface);
     }
 
     jac_op_->matrices[f] = Aface;
@@ -1023,6 +1049,23 @@ PDE_DiffusionNLFVwithBndFaces::OneSidedWeightFluxes_(int i0,
 
 /* ******************************************************************
 * Matrix-based implementation of boundary conditions.
+*
+* The local matrix of a boundary face f with adjacent cell c is
+*
+*   row 0 (cell c):  [  F1 + E,  -(F2 + E) ]
+*   row 1 (face f):  [ -F1    ,    F2      ]
+*
+* where F_f = F1 u_c - F2 u_b is the outward one-sided flux through f,
+* F1 = flux_data[0][f], F2 = flux_data[dim_][f], and E collects the
+* contributions of interior faces whose stencils use the HAP of f.
+*
+* Dirichlet: row 1 is replaced by A11 u_b = A11 g.
+* Neumann:   row 1 imposes F_f = g |f|. In addition, F_f is removed from
+*            row 0 and replaced by the prescribed flux g |f| on the
+*            right-hand side, so the cell mass balance uses the BC flux
+*            exactly at every iterate. Terms E are kept since they are
+*            parts of interior-face fluxes. The discrete solution is the
+*            same as without the replacement.
 ****************************************************************** */
 void
 PDE_DiffusionNLFVwithBndFaces::ApplyBCs(bool primary, bool eliminate, bool essential_eqn)
@@ -1030,12 +1073,11 @@ PDE_DiffusionNLFVwithBndFaces::ApplyBCs(bool primary, bool eliminate, bool essen
   const std::vector<int>& bc_model = bcs_trial_[0]->bc_model();
   const std::vector<double>& bc_value = bcs_trial_[0]->bc_value();
 
+  // ghost entries are used as accumulators for cells owned by other processors
+  global_op_->rhs()->PutScalarGhosted(0.0);
+  Epetra_MultiVector& rhs_cell = *global_op_->rhs()->ViewComponent("cell", true);
   Epetra_MultiVector& rhs_bnd = *global_op_->rhs()->ViewComponent("boundary_face");
-  Epetra_MultiVector& hap = *stencil_data_->ViewComponent("hap", true);
-
-  // un-rolling little-k data
-  Teuchos::RCP<const Epetra_MultiVector> k_face = Teuchos::null;
-  if (k_ != Teuchos::null) k_face = k_->ViewComponent("face");
+  const Epetra_MultiVector& flux_data = *stencil_data_->ViewComponent("flux_data", true);
 
   for (int f = 0; f < nfaces_owned; f++) {
     if (bc_model[f] != OPERATOR_BC_NONE) {
@@ -1055,22 +1097,20 @@ PDE_DiffusionNLFVwithBndFaces::ApplyBCs(bool primary, bool eliminate, bool essen
         WhetStone::DenseMatrix& Aface = local_op_->matrices[f];
         local_op_->matrices_shadow[f] = Aface;
 
-        WhetStone::Tensor Kc(dim_, 1);
-        Kc(0, 0) = 1.0;
-        if (K_.get() ) Kc = (*K_)[c];
+        // remove the one-sided flux F_f from the cell equation
+        Aface(0, 0) -= flux_data[0][f];
+        Aface(0, 1) += flux_data[dim_][f];
 
-        const AmanziGeometry::Point& xc = mesh_->getCellCentroid(c);
-        AmanziGeometry::Point v(dim_);
-
-        for (int i = 0; i < dim_; ++i) v[i] = hap[i][f] - xc[i];
-
-        double ub = bc_value[f] * mesh_->getFaceArea(f);
-        rhs_bnd[0][bf] -= ub;
+        if (primary) {
+          double flux_bc = bc_value[f] * mesh_->getFaceArea(f);
+          rhs_cell[0][c] -= flux_bc; // prescribed flux in the cell equation
+          rhs_bnd[0][bf] -= flux_bc; // boundary equation: F_f = g |f|
+        }
       }
     }
   }
 
-  return;
+  global_op_->rhs()->GatherGhostedToMaster("cell", Add);
 }
 
 
@@ -1102,10 +1142,10 @@ PDE_DiffusionNLFVwithBndFaces::UpdateFlux(const Teuchos::Ptr<const CompositeVect
       mesh_->getFaceNormal(f, cells[0], &dir);
       flux_data[0][f] = wgt_sideflux[0][f] * dir;
     } else if (bc_model[f] == OPERATOR_BC_NEUMANN) {
-      //flux_data[0][f] = bc_value[f] * mesh_->getFaceArea(f);
+      // prescribed outward flux, consistent with the cell equation
       auto cells = mesh_->getFaceCells(f);
       mesh_->getFaceNormal(f, cells[0], &dir);
-      flux_data[0][f] = wgt_sideflux[0][f] * dir;
+      flux_data[0][f] = dir * bc_value[f] * mesh_->getFaceArea(f);
     } else if (bc_model[f] == OPERATOR_BC_NONE) {
       auto cells = mesh_->getFaceCells(f);
       OrderCellsByGlobalId_(cells, c1, c2);
